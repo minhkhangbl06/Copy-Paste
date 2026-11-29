@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>UML Sequence Diagram - Checkout & Billing Flow</title>
+  <style>
+    @page {
+      size: A3 landscape;
+      margin: 10mm;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    body {
+      background: #f8fafc;
+      color: #1e293b;
+      padding: 15px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #0284c7;
+    }
+    .header h1 {
+      font-size: 22px;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .header p {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 4px;
+    }
+    .header .badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 0 4px;
+    }
+    svg {
+      display: block;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>UML Sequence Diagram - Luồng Nghiệp Vụ Check-Out, Billing & Housekeeping</h1>
+    <p>
+      <span class="badge">Luồng chuẩn: Guest Check-out &rarr; Invoice Preview &rarr; Thanh toán &rarr; Đóng hóa đơn &rarr; Housekeeping</span>
+      <span class="badge">Backend Lead: Lê Minh Khang</span>
+      <span class="badge">Hotel Reservation Platform</span>
+    </p>
+  </div>
+
+  <svg width="1520" height="1260" viewBox="0 0 1520 1260" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Arrow markers -->
+      <marker id="seq-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a" />
+      </marker>
+      <marker id="seq-arrow-blue" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+      </marker>
+      <marker id="seq-arrow-purple" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed" />
+      </marker>
+      <marker id="seq-arrow-green" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+      </marker>
+      <marker id="seq-arrow-red" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+      </marker>
+      <marker id="seq-return" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+      </marker>
+      <filter id="shadow-box" x="-5%" y="-5%" width="110%" height="110%">
+        <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.06" />
+      </filter>
+    </defs>
+
+    <!-- ==================== PARTICIPANTS ==================== -->
+    <!-- Lifelines X coordinates:
+         Guest: 90
+         Receptionist: 270
+         InvoiceController: 500
+         InvoiceCalculationService: 750
+         LateCheckoutService: 980
+         Database/Eloquent: 1200
+         Housekeeping: 1420
+    -->
+
+    <!-- Vertical Lifeline Dashed Lines -->
+    <line x1="90" y1="80" x2="90" y2="1210" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,6" />
+    <line x1="270" y1="80" x2="270" y2="1210" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,6" />
+    <line x1="500" y1="80" x2="500" y2="1210" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,6" />
+    <line x1="750" y1="80" x2="750" y2="1210" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,6" />
+    <line x1="980" y1="80" x2="980" y2="1210" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,6" />
+    <line x1="1200" y1="80" x2="1200" y2="1210" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,6" />
+    <line x1="1420" y1="80" x2="1420" y2="1210" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,6" />
+
+    <!-- Top Participant Boxes -->
+    <g transform="translate(20, 25)" filter="url(#shadow-box)">
+      <rect width="140" height="48" rx="6" fill="#f8fafc" stroke="#475569" stroke-width="1.5" />
+      <text x="70" y="20" text-anchor="middle" font-size="11" fill="#64748b">&laquo;Actor&raquo;</text>
+      <text x="70" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">:Guest (Khách)</text>
+    </g>
+
+    <g transform="translate(190, 25)" filter="url(#shadow-box)">
+      <rect width="160" height="48" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" />
+      <text x="80" y="20" text-anchor="middle" font-size="11" fill="#0369a1">&laquo;Actor&raquo;</text>
+      <text x="80" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#0c4a6e">:Receptionist (Lễ tân)</text>
+    </g>
+
+    <g transform="translate(410, 25)" filter="url(#shadow-box)">
+      <rect width="180" height="48" rx="6" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5" />
+      <text x="90" y="20" text-anchor="middle" font-size="11" fill="#0369a1">&laquo;Controller&raquo;</text>
+      <text x="90" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#0c4a6e">:InvoiceController</text>
+    </g>
+
+    <g transform="translate(640, 25)" filter="url(#shadow-box)">
+      <rect width="220" height="48" rx="6" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5" />
+      <text x="110" y="20" text-anchor="middle" font-size="11" fill="#6d28d9">&laquo;Service&raquo;</text>
+      <text x="110" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#581c87">:InvoiceCalculationService</text>
+    </g>
+
+    <g transform="translate(895, 25)" filter="url(#shadow-box)">
+      <rect width="170" height="48" rx="6" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5" />
+      <text x="85" y="20" text-anchor="middle" font-size="11" fill="#6d28d9">&laquo;Service&raquo;</text>
+      <text x="85" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#581c87">:LateCheckoutService</text>
+    </g>
+
+    <g transform="translate(1110, 25)" filter="url(#shadow-box)">
+      <rect width="180" height="48" rx="6" fill="#f0fdf4" stroke="#059669" stroke-width="1.5" />
+      <text x="90" y="20" text-anchor="middle" font-size="11" fill="#047857">&laquo;Database / ORM&raquo;</text>
+      <text x="90" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#064e3b">:Database / Models</text>
+    </g>
+
+    <g transform="translate(1335, 25)" filter="url(#shadow-box)">
+      <rect width="170" height="48" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5" />
+      <text x="85" y="20" text-anchor="middle" font-size="11" fill="#b45309">&laquo;Actor / Role&raquo;</text>
+      <text x="85" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#78350f">:Housekeeping Staff</text>
+    </g>
+
+    <!-- ==================== PHASE 1: GUEST CHECK-OUT & INVOICE PREVIEW ==================== -->
+    <rect x="30" y="95" width="1460" height="270" rx="8" fill="#f8fafc" stroke="#93c5fd" stroke-width="1" />
+    <path d="M 30 95 L 30 120 L 320 120 L 335 107 L 335 95 z" fill="#0284c7" />
+    <text x="45" y="112" font-size="12" font-weight="bold" fill="#ffffff">GIAI ĐOẠN 1: GUEST CHECK-OUT &amp; INVOICE PREVIEW</text>
+
+    <!-- Activation Bar: Receptionist -->
+    <rect x="264" y="130" width="12" height="220" fill="#bae6fd" stroke="#0284c7" />
+    <!-- Activation Bar: InvoiceController -->
+    <rect x="494" y="145" width="12" height="190" fill="#bae6fd" stroke="#0284c7" />
+    <!-- Activation Bar: InvoiceCalculationService -->
+    <rect x="744" y="185" width="12" height="120" fill="#e9d5ff" stroke="#7c3aed" />
+    <!-- Activation Bar: LateCheckoutService -->
+    <rect x="974" y="205" width="12" height="40" fill="#e9d5ff" stroke="#7c3aed" />
+
+    <!-- 1. Guest -> Receptionist -->
+    <path d="M 90 135 L 264 135" stroke="#0f172a" stroke-width="1.5" marker-end="url(#seq-arrow)" />
+    <text x="175" y="128" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">1. Yêu cầu trả phòng (Check-out)</text>
+
+    <!-- 2. Receptionist -> InvoiceController -->
+    <path d="M 276 150 L 494 150" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow-blue)" />
+    <text x="385" y="144" text-anchor="middle" font-size="11" font-weight="600" fill="#0284c7">2. GET /api/bookings/{id}/invoice/preview</text>
+
+    <!-- 3. InvoiceController -> Database -->
+    <path d="M 506 170 L 1194 170" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow-blue)" />
+    <text x="850" y="164" text-anchor="middle" font-size="11" fill="#0369a1">3. Booking::with(['room','bookingRooms.roomNights','serviceOrders.items.service'])->find(id)</text>
+    <path d="M 1194 185 L 506 185" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="850" y="181" text-anchor="middle" font-size="10" fill="#64748b">Trả về thông tin Booking, Room &amp; Đơn dịch vụ</text>
+
+    <!-- 4. InvoiceController -> InvoiceCalculationService -->
+    <path d="M 506 200 L 744 200" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#seq-arrow-purple)" />
+    <text x="625" y="194" text-anchor="middle" font-size="11" font-weight="600" fill="#7c3aed">4. calculateBookingCharges(booking, checkoutTime)</text>
+
+    <!-- 5. InvoiceCalculationService -> LateCheckoutService -->
+    <path d="M 756 215 L 974 215" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#seq-arrow-purple)" />
+    <text x="865" y="210" text-anchor="middle" font-size="11" font-weight="600" fill="#7c3aed">5. calculate(booking, actualCheckoutTime)</text>
+
+    <!-- Return from LateCheckoutService -->
+    <path d="M 974 240 L 756 240" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="865" y="235" text-anchor="middle" font-size="10" fill="#64748b">[is_late, fee_rate, late_fee, note]</text>
+
+    <!-- Self loop: Calculate totals -->
+    <path d="M 756 260 C 810 260, 810 285, 756 285" fill="none" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#seq-arrow-purple)" />
+    <text x="825" y="275" font-size="10.5" fill="#581c87">Tổng hợp: Tiền phòng + Dịch vụ chưa trả + Phụ thu muộn - Cọc + VAT (8%)</text>
+
+    <!-- Return to InvoiceController -->
+    <path d="M 744 300 L 506 300" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="625" y="295" text-anchor="middle" font-size="10.5" fill="#64748b">previewData [charges, invoice_items, total_amount]</text>
+
+    <!-- Return to Receptionist -->
+    <path d="M 494 325 L 276 325" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="385" y="320" text-anchor="middle" font-size="11" fill="#0369a1">200 OK: JSON Bảng kê chi phí xem trước</text>
+
+    <!-- Receptionist -> Guest -->
+    <path d="M 264 345 L 90 345" stroke="#0f172a" stroke-width="1.5" marker-end="url(#seq-arrow)" />
+    <text x="175" y="340" text-anchor="middle" font-size="11" fill="#0f172a">Gửi Bảng kê tạm tính cho khách duyệt</text>
+
+    <!-- ==================== PHASE 2: GENERATE OFFICIAL INVOICE ==================== -->
+    <rect x="30" y="380" width="1460" height="180" rx="8" fill="#f8fafc" stroke="#93c5fd" stroke-width="1" />
+    <path d="M 30 380 L 30 405 L 340 405 L 355 392 L 355 380 z" fill="#0284c7" />
+    <text x="45" y="397" font-size="12" font-weight="bold" fill="#ffffff">GIAI ĐOẠN 2: PHÁT HÀNH HÓA ĐƠN CHÍNH THỨC</text>
+
+    <!-- Activation Bar -->
+    <rect x="264" y="415" width="12" height="130" fill="#bae6fd" stroke="#0284c7" />
+    <rect x="494" y="425" width="12" height="110" fill="#bae6fd" stroke="#0284c7" />
+
+    <!-- 6. Receptionist -> InvoiceController -->
+    <path d="M 276 430 L 494 430" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow-blue)" />
+    <text x="385" y="424" text-anchor="middle" font-size="11" font-weight="600" fill="#0284c7">6. POST /api/bookings/{id}/invoice</text>
+
+    <!-- 7. InvoiceController -> Database (Transaction) -->
+    <path d="M 506 450 L 1194 450" stroke="#059669" stroke-width="1.5" marker-end="url(#seq-arrow-green)" />
+    <text x="850" y="444" text-anchor="middle" font-size="11" font-weight="600" fill="#047857">7. DB::transaction: Booking.actual_checkout_at, Invoice::updateOrCreate, Lưu INVOICE_ITEMS</text>
+
+    <path d="M 1194 485 L 506 485" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="850" y="480" text-anchor="middle" font-size="10.5" fill="#64748b">Invoice tạo mới (status: unpaid/paid, total_amount)</text>
+
+    <!-- Return to Receptionist -->
+    <path d="M 494 515 L 276 515" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="385" y="510" text-anchor="middle" font-size="11" fill="#0369a1">200 OK: Hóa đơn chính thức (INV-202611...)</text>
+
+    <!-- ==================== PHASE 3: THANH TOÁN (PAYMENT) ==================== -->
+    <rect x="30" y="575" width="1460" height="200" rx="8" fill="#f8fafc" stroke="#86efac" stroke-width="1" />
+    <path d="M 30 575 L 30 600 L 320 600 L 335 587 L 335 575 z" fill="#059669" />
+    <text x="45" y="592" font-size="12" font-weight="bold" fill="#ffffff">GIAI ĐOẠN 3: GHI NHẬN THANH TOÁN (PAYMENT)</text>
+
+    <rect x="84" y="615" width="12" height="60" fill="#cbd5e1" stroke="#475569" />
+    <rect x="264" y="615" width="12" height="145" fill="#bae6fd" stroke="#0284c7" />
+    <rect x="494" y="635" width="12" height="115" fill="#bae6fd" stroke="#0284c7" />
+
+    <!-- 8. Guest -> Receptionist -->
+    <path d="M 96 625 L 264 625" stroke="#0f172a" stroke-width="1.5" marker-end="url(#seq-arrow)" />
+    <text x="175" y="620" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">8. Thanh toán (Tiền mặt / Thẻ / VNPay)</text>
+
+    <!-- 9. Receptionist -> InvoiceController -->
+    <path d="M 276 645 L 494 645" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow-blue)" />
+    <text x="385" y="640" text-anchor="middle" font-size="11" font-weight="600" fill="#0284c7">9. POST /api/invoices/{id}/pay (amount, payment_method)</text>
+
+    <!-- 10. InvoiceController -> Database -->
+    <path d="M 506 665 L 1194 665" stroke="#059669" stroke-width="1.5" marker-end="url(#seq-arrow-green)" />
+    <text x="850" y="658" text-anchor="middle" font-size="11" font-weight="600" fill="#047857">10. Payment::create(status='success') &amp; kiểm tra tổng tiền đã thu</text>
+
+    <!-- Self loop on Database / Controller for status update -->
+    <path d="M 506 690 C 560 690, 560 710, 506 710" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#seq-arrow-green)" />
+    <text x="575" y="703" font-size="10.5" fill="#047857">Nếu sum(payments) &gt;= total_amount &rarr; Invoice status = 'paid'</text>
+
+    <path d="M 494 730 L 276 730" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="385" y="724" text-anchor="middle" font-size="11" fill="#047857">200 OK: Ghi nhận thanh toán thành công</text>
+
+    <path d="M 264 750 L 90 750" stroke="#0f172a" stroke-width="1.5" marker-end="url(#seq-arrow)" />
+    <text x="175" y="744" text-anchor="middle" font-size="11" fill="#0f172a">Giao biên lai &amp; hóa đơn đã thanh toán</text>
+
+    <!-- ==================== PHASE 4: ĐÓNG HÓA ĐƠN & HOÀN TẤT CHECK-OUT ==================== -->
+    <rect x="30" y="790" width="1460" height="280" rx="8" fill="#f8fafc" stroke="#fca5a5" stroke-width="1" />
+    <path d="M 30 790 L 30 815 L 375 815 L 390 802 L 390 790 z" fill="#dc2626" />
+    <text x="45" y="807" font-size="12" font-weight="bold" fill="#ffffff">GIAI ĐOẠN 4: ĐÓNG HÓA ĐƠN &amp; HOÀN TẤT CHECK-OUT</text>
+
+    <rect x="264" y="825" width="12" height="230" fill="#bae6fd" stroke="#0284c7" />
+    <rect x="494" y="835" width="12" height="210" fill="#bae6fd" stroke="#0284c7" />
+
+    <!-- 11. Receptionist -> InvoiceController -->
+    <path d="M 276 845 L 494 845" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow-blue)" />
+    <text x="385" y="839" text-anchor="middle" font-size="11" font-weight="600" fill="#0284c7">11. POST /api/invoices/{id}/close</text>
+
+    <!-- Alt block: Kiểm tra thanh toán đủ -->
+    <rect x="350" y="865" width="870" height="150" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4,4" />
+    <rect x="350" y="865" width="130" height="20" fill="#cbd5e1" />
+    <text x="360" y="879" font-size="10" font-weight="bold" fill="#334155">[alt: Kiểm tra thanh toán]</text>
+
+    <!-- Case 1: Chưa thanh toán đủ -->
+    <text x="360" y="900" font-size="10.5" font-weight="bold" fill="#dc2626">[totalPaid &lt; total_amount: BR Rule Chặn đóng]</text>
+    <path d="M 494 910 L 276 910" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#seq-arrow-red)" />
+    <text x="385" y="905" text-anchor="middle" font-size="10.5" fill="#dc2626">422 Unprocessable: "Chưa thanh toán đủ số tiền. Chặn đóng hóa đơn."</text>
+
+    <!-- Separator -->
+    <line x1="350" y1="925" x2="1220" y2="925" stroke="#cbd5e1" stroke-dasharray="3,3" />
+
+    <!-- Case 2: Đã thanh toán đủ -->
+    <text x="360" y="942" font-size="10.5" font-weight="bold" fill="#047857">[totalPaid &gt;= total_amount: Đóng hóa đơn &amp; chuyển trạng thái]</text>
+
+    <path d="M 506 955 L 1194 955" stroke="#059669" stroke-width="1.5" marker-end="url(#seq-arrow-green)" />
+    <text x="850" y="950" text-anchor="middle" font-size="10.5" font-weight="600" fill="#047857">12. DB::transaction: ServiceOrders is_paid=true | Booking status='checked_out' | Rooms status='dirty'</text>
+
+    <path d="M 1194 985 L 506 985" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="850" y="980" text-anchor="middle" font-size="10" fill="#64748b">Cập nhật CSDL hoàn tất (Invoice closed_at = now())</text>
+
+    <path d="M 494 1025 L 276 1025" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#seq-return)" />
+    <text x="385" y="1020" text-anchor="middle" font-size="11" font-weight="600" fill="#047857">200 OK: "Đã đóng hóa đơn và hoàn tất Check-out"</text>
+
+    <path d="M 264 1045 L 90 1045" stroke="#0f172a" stroke-width="1.5" marker-end="url(#seq-arrow)" />
+    <text x="175" y="1040" text-anchor="middle" font-size="11" fill="#0f172a">Chào tạm biệt khách &amp; hoàn tất hồ sơ</text>
+
+    <!-- ==================== PHASE 5: HOUSEKEEPING TASK ==================== -->
+    <rect x="30" y="1085" width="1460" height="120" rx="8" fill="#f8fafc" stroke="#fcd34d" stroke-width="1" />
+    <path d="M 30 1085 L 30 1110 L 340 1110 L 355 1097 L 355 1085 z" fill="#d97706" />
+    <text x="45" y="1102" font-size="12" font-weight="bold" fill="#ffffff">GIAI ĐOẠN 5: TÁC VỤ BUỒNG PHÒNG (HOUSEKEEPING TASK)</text>
+
+    <rect x="1414" y="1115" width="12" height="80" fill="#fde68a" stroke="#d97706" />
+
+    <!-- 13. System -> Housekeeping notification -->
+    <path d="M 1200 1130 L 1414 1130" stroke="#d97706" stroke-width="1.5" marker-end="url(#seq-arrow)" />
+    <text x="1307" y="1124" text-anchor="middle" font-size="11" font-weight="600" fill="#b45309">13. Phòng chuyển 'dirty' &rarr; Kích hoạt task dọn dẹp</text>
+
+    <!-- Self loop Housekeeping clean -->
+    <path d="M 1426 1145 C 1470 1145, 1470 1165, 1426 1165" fill="none" stroke="#d97706" stroke-width="1.5" marker-end="url(#seq-arrow)" />
+    <text x="1440" y="1158" font-size="10.5" fill="#92400e">Dọn phòng, thay drap, kiểm tra minibar</text>
+
+    <!-- 14. Housekeeping -> Database update status -->
+    <path d="M 1414 1180 L 1206 1180" stroke="#059669" stroke-width="1.5" marker-end="url(#seq-arrow-green)" />
+    <text x="1310" y="1174" text-anchor="middle" font-size="11" font-weight="600" fill="#047857">14. PATCH /api/rooms/{id}/status &rarr; 'clean' / 'available'</text>
+  </svg>
+</body>
+</html>
