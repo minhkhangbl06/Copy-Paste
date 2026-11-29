@@ -112,7 +112,7 @@ def draw(c):
     c.drawCentredString(PW / 2, yy(12), 'Activity Diagram - Booking Flow (Guest Portal)')
     c.setFont('DiagReg', 8)
     c.drawCentredString(PW / 2, yy(18), 'Hotel Reservation & Guest Service Management Platform | Nhóm Copy-Paste')
-    c.drawCentredString(PW / 2, yy(23), 'Phạm vi: đặt nhiều phòng và xác nhận đã thu cọc; chưa thực hiện check-in.')
+    c.drawCentredString(PW / 2, yy(23), 'Luồng minh họa: Guest đã đăng nhập; đặt nhiều phòng và xác nhận cọc, chưa thực hiện check-in.')
     for i, label in enumerate(['Guest', 'Hệ thống', 'Staff (Lễ tân)']):
         x = LEFT + i * LANE_W
         c.setStrokeColor(INK)

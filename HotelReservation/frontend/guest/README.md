@@ -39,6 +39,8 @@ Thay đổi giá trị này khi backend chạy ở host/port khác.
 
 Các endpoint trong bảng dưới được nối với URL API này (đã bao gồm `/api`).
 
+Home và tìm phòng mở được khi chưa đăng nhập. Bước xác nhận đặt phòng yêu cầu tài khoản Guest; đăng nhập xong sẽ quay lại lựa chọn phòng đang có.
+
 ---
 
 ## Các màn hình và API tương ứng
@@ -86,6 +88,7 @@ Xem [Activity Diagram (PDF, A3 dọc)](../../../docs/uml-activity-booking.pdf).
 | **Phục hồi mật khẩu** | ❌ Chưa có API — form hiển thị nhưng chưa hoạt động |
 | **Cập nhật hồ sơ** | ❌ Chưa có API |
 | **Đánh giá lưu trú** | ❌ Chưa có API |
+| **Lọc số khách / loại phòng từ Home** | Chưa lọc sức chứa theo `guests`; khi tìm bằng ngày từ Home cần chọn lại loại phòng tại màn hình tìm kiếm |
 | **Trạng thái cọc** | Guest đọc `deposit_status` / `deposit_paid_amount`; Staff ghi `deposit_received_at`. Guest chưa chuyển đổi trường này nên có thể chưa hiển thị xác nhận dù Staff đã thu cọc |
 | **Chi tiết hóa đơn theo phòng** | Đã có trên `main`; adapter đọc `invoice_items` hoặc `items` của hóa đơn, nhóm theo `booking_room_id` / `room_id` |
 

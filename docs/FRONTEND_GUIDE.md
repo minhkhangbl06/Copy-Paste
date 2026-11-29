@@ -148,6 +148,8 @@ HotelReservation/frontend/guest/
 - Hỗ trợ lọc theo loại phòng và sắp xếp theo giá
 - Guest chọn nhiều phòng bằng checkbox → nhấn **Tiếp tục đặt phòng**
 - Nếu chưa nhập ngày: hiển thị toàn bộ danh sách qua `GET /rooms`
+- Home và màn hình tìm phòng không yêu cầu đăng nhập. Nếu chưa có phiên khi mở `booking.html`, Guest được chuyển sang login; `returnTo` giữ ngày và danh sách phòng đã chọn.
+- Lọc loại phòng trên màn hình này được thực hiện ở frontend. Hiện `guests` từ Home chưa được dùng để lọc sức chứa; `roomType` từ Home chỉ được áp dụng khi mở danh mục chưa có ngày, chưa được áp dụng khi tự tìm bằng ngày trong URL.
 
 ### 6.3 Xác nhận đặt phòng (`pages/booking.html`)
 
@@ -169,6 +171,7 @@ HotelReservation/frontend/guest/
 Thay ngày và ID phòng trong ví dụ bằng ngày hợp lệ cùng các ID lấy từ API tìm phòng trống khi chạy thử.
 
 - Sau khi tạo thành công → chuyển thẳng đến `invoice.html`
+- Nếu mất phản hồi hoặc API lỗi từ 500 trở lên, frontend báo chưa xác định booking đã được tạo hay chưa và khóa gửi lại. Nếu API đã thành công nhưng không lưu được receipt vào phiên, frontend cũng chặn đặt lại và yêu cầu liên hệ khách sạn.
 
 ### 6.4 Hóa đơn & bảng kê (`pages/invoice.html`)
 
@@ -212,7 +215,7 @@ Các khoản hiển thị: tiền phòng, dịch vụ, phụ thu trả muộn, p
   }
   ```
 
-- Chỉ có thể gọi dịch vụ khi booking đang ở trạng thái `checked_in`
+- Giao diện Guest chỉ cho gọi dịch vụ khi booking đang ở trạng thái `checked_in`; không coi kiểm tra ở frontend là thay thế cho kiểm tra backend.
 
 ### 6.7 Lịch sử dịch vụ (`pages/service-history.html`)
 
@@ -299,6 +302,8 @@ Các kiểm tra sở hữu trên có ngoại lệ khi booking chưa gắn tài k
 | Phục hồi mật khẩu | ❌ Chưa có API — UI hiển thị nhưng không hoạt động |
 | Cập nhật hồ sơ | ❌ Chưa có API |
 | Đánh giá lưu trú | ❌ Chưa có API |
+| Lọc sức chứa theo số khách | Home có nhập số khách nhưng màn hình tìm phòng chưa dùng `guests` để lọc sức chứa |
+| Giữ loại phòng từ Home | `roomType` chưa được áp dụng khi màn hình tự tìm với ngày trong URL; có thể chọn lại loại phòng tại màn hình tìm kiếm |
 | Hiển thị xác nhận cọc phía Guest | Guest đọc `deposit_status` / `deposit_paid_amount`, trong khi Staff ghi `deposit_received_at`. Guest chưa chuyển đổi trường này, nên có thể vẫn hiển thị "Chưa có xác nhận từ khách sạn" sau khi Staff xác nhận |
 | Chi tiết hóa đơn theo từng phòng | Đã có trên `main`; adapter đọc `invoice_items` hoặc `items` của hóa đơn. Bảng kê preview cũng trả `invoice_items` |
 
@@ -328,8 +333,7 @@ Kiểm thử bao gồm: adapter phiên đăng nhập, xác thực nhóm booking,
 <script src="../assets/js/guest-app.js" defer></script>
 ```
 
-Mỗi file export qua `window.*` (không dùng ES module) để tương thích mọi môi trường
-không có bundler.
+Các module dùng chung như `GuestAPI`, `GuestSession`, `GuestReservations`, `GuestValidation` và `RoomSearchValidation` được công bố qua `window.*`. Các script màn hình tự khởi tạo trong hàm bao; không phải file nào cũng export. Dự án không dùng ES module hay bundler.
 
 ## 13. Xuất lại Activity Diagram
 
