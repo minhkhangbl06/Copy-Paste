@@ -35,6 +35,12 @@
 └── .env.example                        # Mẫu file môi trường
 ```
 
+## Demo Guest Portal
+
+- [Mở giao diện Guest trên Vercel](https://copy-paste-hotel-guest.vercel.app).
+- Để trình diễn đăng nhập, tìm phòng và đặt phòng, chạy Guest và API Laravel trên cùng laptop theo [kịch bản demo](docs/DEMO_SCRIPT.md).
+- Xem [hướng dẫn Staff Portal](HotelReservation/frontend/staff/README.md) để chuẩn bị tài khoản demo và chạy luồng lễ tân, thanh toán và buồng phòng.
+
 ## 🚀 Hướng dẫn khởi chạy từ đầu (Zero to Hero)
 
 1. **Cài đặt thư viện:**
