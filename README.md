@@ -248,3 +248,38 @@ Chuẩn bị Composer dependencies và `.env`/APP_KEY trước; không dùng con
 - Khôi phục mật khẩu đã loại khỏi phạm vi vì chưa có API. Sửa hồ sơ và đánh giá chưa có backend hoàn chỉnh; Guest liên hệ lễ tân để hủy booking.
 - Chưa kiểm chứng E2E tự động đầy đủ, tranh chấp nhiều kết nối MySQL/SQL Server hoặc cài mới trên máy sạch. SQLite test không thay thế kiểm chứng concurrency trên DB mục tiêu.
 - Các việc giao diện Guest còn để sau: bố cục thẻ phòng, cắt ảnh desktop, xem ảnh phóng lớn và rà tràn/che nội dung mobile.
+
+## Tài liệu thiết kế và demo
+
+Các tài liệu được nhóm bổ sung trên `main` được giữ trong lần tích hợp này:
+
+- [Hướng dẫn kỹ thuật Guest](docs/FRONTEND_GUIDE.md).
+- [Hướng dẫn Staff](HotelReservation/frontend/staff/README.md).
+- [Kịch bản demo](docs/DEMO_SCRIPT.md) và [báo cáo đồ án](docs/Final_Report_Topic14.pdf).
+- [OpenAPI](docs/openapi-spec.yaml).
+- [Use case](docs/uml-usecase-diagram.pdf), [Activity — đặt phòng](docs/uml-activity-booking.pdf), [Sequence — đặt phòng](docs/uml-sequence-booking.pdf).
+- [Class — Service/Billing](docs/uml-class-diagram.pdf) và [Sequence — checkout](docs/uml-sequence-checkout.pdf).
+- [Demo Guest trên Vercel](https://copy-paste-hotel-guest.vercel.app): frontend do nhóm công bố; chức năng cần API phụ thuộc backend đang chạy và cấu hình kết nối. Chưa xác minh bản deploy đồng bộ với HotelUpdate.
+
+Tài liệu/sơ đồ mô tả các mốc phát triển khác nhau, chưa được cập nhật toàn bộ theo HotelUpdate. Dùng hướng dẫn chạy trong README này và contract trong [API.md](API.md) cho bản hiện tại; đối chiếu mã khi tài liệu thiết kế cũ khác hành vi thực tế. Không suy chức năng đã có backend chỉ từ màn hình hoặc sơ đồ.
+
+## Docker Compose — tùy chọn từ main
+
+Repo có [docker-compose.yml](docker-compose.yml), [Dockerfile](HotelReservation/backend/Dockerfile) và [entrypoint](HotelReservation/backend/docker-entrypoint.sh) do nhóm bổ sung. Compose chạy Laravel API cổng 8000 và MySQL 8 cổng 3306; frontend vẫn mở bằng HTTP server/Live Server riêng như hướng dẫn trên.
+
+**Chỉ dùng môi trường demo riêng:** entrypoint chạy migration và `db:seed --force` mỗi lần container app khởi động, có thể cập nhật dữ liệu mẫu. Không trỏ tới DB đang nghiệm thu; không chạy song song với backend local nếu cổng 8000 đang dùng. Cấu hình key/mật khẩu trong Compose là mẫu cho local, cần thay trước khi triển khai ngoài máy.
+
+Từ gốc repository có Docker Compose:
+
+```powershell
+docker compose up -d --build
+docker compose logs -f app
+```
+
+Khi API sẵn sàng, có thể chạy test backend trong container:
+
+```powershell
+docker compose exec app php artisan test
+```
+
+Dừng bằng `docker compose down`; dữ liệu MySQL được lưu trong volume. Không thêm `-v` nếu cần giữ dữ liệu. Ảnh upload chưa được Compose cấu hình volume riêng, nên không coi container là bản sao lưu ảnh. Luồng Docker với HotelUpdate chưa được kiểm chứng trong lần tích hợp này; cách chạy local ở đầu README vẫn là hướng dẫn chính.

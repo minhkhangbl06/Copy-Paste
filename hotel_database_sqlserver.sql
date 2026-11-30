@@ -1,6 +1,9 @@
--- MICROSOFT SQL SERVER (SSMS / T-SQL) — TÀI LIỆU THAM KHẢO THIẾT KẾ
--- Lưu ý: Schema thực thi chính thức của hệ thống nằm tại HotelReservation/backend/database/migrations/.
--- Tên khóa và trạng thái trong file tham khảo này có thể khác với migration Laravel đang chạy.
+-- =========================================================================================
+-- TÀI LIỆU THAM KHẢO THIẾT KẾ SCHEMA CSDL TRÊN MICROSOFT SQL SERVER (SSMS / T-SQL)
+-- Lưu ý: Hệ thống chính thức chạy trên Laravel Migrations (SQLite & MySQL) tại thư mục:
+-- HotelReservation/backend/database/migrations/
+-- File này dùng để tham khảo định nghĩa quan hệ bảng, ràng buộc toàn vẹn và ERD.
+-- =========================================================================================
 USE master;
 GO
 

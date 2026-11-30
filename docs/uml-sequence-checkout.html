@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Improved UML Sequence Diagram — Checkout & Billing</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:#eaf0f7; color:#172033;
+         font-family:Inter,"Segoe UI",Arial,sans-serif; }
+  .toolbar { max-width:1500px; margin:0 auto 14px; display:flex; gap:12px;
+              align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .toolbar h1 { font-size:18px; margin:0; }
+  .toolbar p { color:#64748b; font-size:13px; margin:5px 0 0; }
+  .actions { display:flex; gap:8px; }
+  button { border:0; border-radius:8px; padding:10px 14px; background:#176da5;
+            color:white; font-weight:600; cursor:pointer; }
+  button.secondary { background:#334155; }
+  .canvas { max-width:1500px; margin:auto; background:white; padding:12px;
+             border-radius:12px; box-shadow:0 8px 28px #1e293b18; overflow:auto; }
+  svg { display:block; width:100%; height:auto; min-width:1000px; }
+  @media print {
+    @page { size:A3 landscape; margin:7mm; }
+    body { padding:0; background:white; }
+    .toolbar { display:none; }
+    .canvas { max-width:none; padding:0; box-shadow:none; overflow:visible; }
+    svg { width:100%; min-width:0; }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <h1>Checkout, Billing & Housekeeping — Sequence Diagram</h1>
+      <p>Bản cải thiện: bố cục thoáng hơn, nhánh alt rõ hơn, hỗ trợ in A3 ngang.</p>
+    </div>
+    <div class="actions">
+      <button onclick="window.print()">In / Xuất PDF</button>
+      <button class="secondary" onclick="downloadSvg()">Tải SVG</button>
+    </div>
+  </div>
+  <main class="canvas"><svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1660" viewBox="0 0 1900 1660">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#172033"/></marker>
+  <marker id="returnArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#64748b"/></marker>
+  <style>
+    text { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+    .small { font-size: 12px; }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#f3f6fb"/>
+
+<rect x="34" y="24" width="1832" height="104" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="950" y="62" font-size="25" fill="#10233f" font-weight="800" text-anchor="middle">UML SEQUENCE DIAGRAM</text>
+<text x="950" y="88" font-size="15" fill="#52647d" font-weight="600" text-anchor="middle">CHECK-OUT • BILLING • PAYMENT • HOUSEKEEPING</text>
+<rect x="372.5" y="101" width="555" height="22" rx="11" fill="#eaf4ff"/>
+<text x="650.0" y="116" font-size="10" fill="#17639a" font-weight="600" text-anchor="middle">Luồng: Guest Check-out → Invoice → Payment → Housekeeping</text>
+<rect x="937.5" y="101" width="280" height="22" rx="11" fill="#eaf4ff"/>
+<text x="1077.5" y="116" font-size="10" fill="#17639a" font-weight="600" text-anchor="middle">Hotel Reservation Platform</text>
+<rect x="1227.5" y="101" width="290" height="22" rx="11" fill="#eaf4ff"/>
+<text x="1372.5" y="116" font-size="10" fill="#17639a" font-weight="600" text-anchor="middle">Backend Lead: Lê Minh Khang</text>
+<rect x="20.0" y="150" width="180" height="62" rx="9" fill="#f8fafc" stroke="#64748b" stroke-width="1.8"/>
+<text x="110" y="174" font-size="12" fill="#64748b" font-weight="500" text-anchor="middle">«Actor»</text>
+<text x="110" y="195" font-size="14" fill="#64748b" font-weight="700" text-anchor="middle">Guest / Khách</text>
+<line x1="110" y1="212" x2="110" y2="1590" stroke="#b9c6d6" stroke-width="1.4" stroke-dasharray="7 7"/>
+<rect x="275.0" y="150" width="190" height="62" rx="9" fill="#eaf5ff" stroke="#1677b8" stroke-width="1.8"/>
+<text x="370" y="174" font-size="12" fill="#1677b8" font-weight="500" text-anchor="middle">«Actor»</text>
+<text x="370" y="195" font-size="14" fill="#1677b8" font-weight="700" text-anchor="middle">Receptionist / Lễ tân</text>
+<line x1="370" y1="212" x2="370" y2="1590" stroke="#b9c6d6" stroke-width="1.4" stroke-dasharray="7 7"/>
+<rect x="558.0" y="150" width="204" height="62" rx="9" fill="#edf7ff" stroke="#1677b8" stroke-width="1.8"/>
+<text x="660" y="174" font-size="12" fill="#1677b8" font-weight="500" text-anchor="middle">«Controller»</text>
+<text x="660" y="195" font-size="14" fill="#1677b8" font-weight="700" text-anchor="middle">InvoiceController</text>
+<line x1="660" y1="212" x2="660" y2="1590" stroke="#b9c6d6" stroke-width="1.4" stroke-dasharray="7 7"/>
+<rect x="868.0" y="150" width="204" height="62" rx="9" fill="#f7f3ff" stroke="#7650c8" stroke-width="1.8"/>
+<text x="970" y="174" font-size="12" fill="#7650c8" font-weight="500" text-anchor="middle">«Service»</text>
+<text x="970" y="195" font-size="14" fill="#7650c8" font-weight="700" text-anchor="middle">InvoiceCalculationService</text>
+<line x1="970" y1="212" x2="970" y2="1590" stroke="#b9c6d6" stroke-width="1.4" stroke-dasharray="7 7"/>
+<rect x="1150.0" y="150" width="180" height="62" rx="9" fill="#f7f3ff" stroke="#7650c8" stroke-width="1.8"/>
+<text x="1240" y="174" font-size="12" fill="#7650c8" font-weight="500" text-anchor="middle">«Service»</text>
+<text x="1240" y="195" font-size="14" fill="#7650c8" font-weight="700" text-anchor="middle">LateCheckoutService</text>
+<line x1="1240" y1="212" x2="1240" y2="1590" stroke="#b9c6d6" stroke-width="1.4" stroke-dasharray="7 7"/>
+<rect x="1440.0" y="150" width="180" height="62" rx="9" fill="#effaf5" stroke="#16845f" stroke-width="1.8"/>
+<text x="1530" y="174" font-size="12" fill="#16845f" font-weight="500" text-anchor="middle">«Database / ORM»</text>
+<text x="1530" y="195" font-size="14" fill="#16845f" font-weight="700" text-anchor="middle">Database / Models</text>
+<line x1="1530" y1="212" x2="1530" y2="1590" stroke="#b9c6d6" stroke-width="1.4" stroke-dasharray="7 7"/>
+<rect x="1710.0" y="150" width="180" height="62" rx="9" fill="#fffbeb" stroke="#b7791f" stroke-width="1.8"/>
+<text x="1800" y="174" font-size="12" fill="#b7791f" font-weight="500" text-anchor="middle">«Actor / Role»</text>
+<text x="1800" y="195" font-size="14" fill="#b7791f" font-weight="700" text-anchor="middle">Housekeeping Staff</text>
+<line x1="1800" y1="212" x2="1800" y2="1590" stroke="#b9c6d6" stroke-width="1.4" stroke-dasharray="7 7"/>
+<rect x="34" y="238" width="1832" height="330" rx="14" fill="#eff8ff" stroke="#1677b8" stroke-opacity=".45" stroke-width="1.5"/>
+<path d="M34 252 Q34 238 48 238 H484 L500 264 H34 Z" fill="#1677b8"/>
+<text x="54" y="257" font-size="15" fill="#ffffff" font-weight="700" text-anchor="start">PHASE 1  •  GUEST CHECK-OUT &amp; INVOICE PREVIEW</text>
+<rect x="363" y="278" width="14" height="260" rx="2" fill="#a8d8f5" stroke="#a8d8f5" stroke-width="1"/>
+<rect x="653" y="302" width="14" height="220" rx="2" fill="#a8d8f5" stroke="#a8d8f5" stroke-width="1"/>
+<rect x="963" y="380" width="14" height="150" rx="2" fill="#d9c9fa" stroke="#d9c9fa" stroke-width="1"/>
+<rect x="1233" y="410" width="14" height="50" rx="2" fill="#d9c9fa" stroke="#d9c9fa" stroke-width="1"/>
+<path d="M110 288 L370 288" fill="none" stroke="#172033" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="240.0" y="278" font-size="14" fill="#172033" font-weight="600" text-anchor="middle">1. Guest yêu cầu trả phòng (Check-out)</text>
+<path d="M370 322 L660 322" fill="none" stroke="#1677b8" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="515.0" y="312" font-size="13" fill="#1677b8" font-weight="600" text-anchor="middle">2. GET /api/bookings/{id}/invoice/preview</text>
+<path d="M660 356 L1530 356" fill="none" stroke="#1677b8" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1095.0" y="346" font-size="14" fill="#1677b8" font-weight="600" text-anchor="middle">3. Tải Booking, Room, RoomNights và ServiceOrders</text>
+<path d="M1530 386 L660 386" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="1095.0" y="376" font-size="13" fill="#64748b" font-weight="400" text-anchor="middle">Booking + thông tin phòng + đơn dịch vụ</text>
+<path d="M660 420 L970 420" fill="none" stroke="#7650c8" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="815.0" y="410" font-size="13" fill="#7650c8" font-weight="600" text-anchor="middle">4. calculateBookingCharges(booking, checkoutTime)</text>
+<path d="M970 454 L1240 454" fill="none" stroke="#7650c8" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1105.0" y="444" font-size="13" fill="#7650c8" font-weight="600" text-anchor="middle">5. calculate(booking, actualCheckoutTime)</text>
+<path d="M1240 484 L970 484" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="1105.0" y="474" font-size="12" fill="#64748b" font-weight="400" text-anchor="middle">Kết quả: is_late, fee_rate, late_fee, note</text>
+<path d="M970 514 C1055 514, 1055 548, 970 548" fill="none" stroke="#7650c8" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1070" y="537" font-size="13" fill="#7650c8" font-weight="500" text-anchor="start">Tổng hợp tiền phòng + dịch vụ chưa trả + phụ thu muộn − cọc + VAT</text>
+<path d="M970 552 L660 552" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="815.0" y="542" font-size="13" fill="#64748b" font-weight="400" text-anchor="middle">previewData: charges, invoice_items, total_amount</text>
+<path d="M660 582 L370 582" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="515.0" y="572" font-size="13" fill="#64748b" font-weight="400" text-anchor="middle">200 OK • JSON bảng kê chi phí xem trước</text>
+<path d="M370 608 L110 608" fill="none" stroke="#172033" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="240.0" y="598" font-size="13" fill="#172033" font-weight="600" text-anchor="middle">Gửi bảng kê tạm tính để khách xác nhận</text>
+<rect x="34" y="620" width="1832" height="220" rx="14" fill="#eff8ff" stroke="#1677b8" stroke-opacity=".45" stroke-width="1.5"/>
+<path d="M34 634 Q34 620 48 620 H434 L450 646 H34 Z" fill="#1677b8"/>
+<text x="54" y="639" font-size="15" fill="#ffffff" font-weight="700" text-anchor="start">PHASE 2  •  PHÁT HÀNH HÓA ĐƠN CHÍNH THỨC</text>
+<rect x="363" y="666" width="14" height="118" rx="2" fill="#a8d8f5" stroke="#a8d8f5" stroke-width="1"/>
+<rect x="653" y="680" width="14" height="100" rx="2" fill="#a8d8f5" stroke="#a8d8f5" stroke-width="1"/>
+<path d="M370 692 L660 692" fill="none" stroke="#1677b8" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="515.0" y="682" font-size="14" fill="#1677b8" font-weight="600" text-anchor="middle">6. POST /api/bookings/{id}/invoice</text>
+<path d="M660 730 L1530 730" fill="none" stroke="#16845f" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1095.0" y="720" font-size="13" fill="#16845f" font-weight="600" text-anchor="middle">7. DB::transaction: cập nhật checkout time, tạo/cập nhật Invoice và InvoiceItems</text>
+<path d="M1530 770 L660 770" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="1095.0" y="760" font-size="13" fill="#64748b" font-weight="400" text-anchor="middle">Invoice chính thức • status unpaid/paid • total_amount</text>
+<path d="M660 800 L370 800" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="515.0" y="790" font-size="13" fill="#64748b" font-weight="400" text-anchor="middle">200 OK • Trả về mã hóa đơn (INV-…)</text>
+<rect x="34" y="850" width="1832" height="250" rx="14" fill="#effaf5" stroke="#16845f" stroke-opacity=".45" stroke-width="1.5"/>
+<path d="M34 864 Q34 850 48 850 H444 L460 876 H34 Z" fill="#16845f"/>
+<text x="54" y="869" font-size="15" fill="#ffffff" font-weight="700" text-anchor="start">PHASE 3  •  GHI NHẬN THANH TOÁN (PAYMENT)</text>
+<rect x="103" y="900" width="14" height="50" rx="2" fill="#cbd5e1" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="363" y="900" width="14" height="170" rx="2" fill="#a8d8f5" stroke="#a8d8f5" stroke-width="1"/>
+<rect x="653" y="930" width="14" height="135" rx="2" fill="#a8d8f5" stroke="#a8d8f5" stroke-width="1"/>
+<path d="M110 916 L370 916" fill="none" stroke="#172033" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="240.0" y="906" font-size="13" fill="#172033" font-weight="600" text-anchor="middle">8. Khách thanh toán: tiền mặt / thẻ / VNPay</text>
+<path d="M370 950 L660 950" fill="none" stroke="#1677b8" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="515.0" y="940" font-size="13" fill="#1677b8" font-weight="600" text-anchor="middle">9. POST /api/invoices/{id}/pay (amount, payment_method)</text>
+<path d="M660 986 L1530 986" fill="none" stroke="#16845f" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1095.0" y="976" font-size="13" fill="#16845f" font-weight="600" text-anchor="middle">10. Ghi Payment và kiểm tra tổng số tiền đã thu</text>
+<path d="M660 1018 C745 1018, 745 1052, 660 1052" fill="none" stroke="#16845f" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="760" y="1041" font-size="13" fill="#16845f" font-weight="500" text-anchor="start">Nếu SUM(payments) ≥ total_amount → Invoice.status = paid</text>
+<path d="M660 1060 L370 1060" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="515.0" y="1050" font-size="13" fill="#64748b" font-weight="400" text-anchor="middle">200 OK • Ghi nhận thanh toán</text>
+<path d="M370 1080 L110 1080" fill="none" stroke="#172033" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="240.0" y="1070" font-size="13" fill="#172033" font-weight="600" text-anchor="middle">Giao biên lai / xác nhận thanh toán</text>
+<rect x="34" y="1115" width="1832" height="310" rx="14" fill="#fff5f5" stroke="#c43d46" stroke-opacity=".45" stroke-width="1.5"/>
+<path d="M34 1129 Q34 1115 48 1115 H484 L500 1141 H34 Z" fill="#c43d46"/>
+<text x="54" y="1134" font-size="15" fill="#ffffff" font-weight="700" text-anchor="start">PHASE 4  •  ĐÓNG HÓA ĐƠN &amp; HOÀN TẤT CHECK-OUT</text>
+<rect x="363" y="1160" width="14" height="230" rx="2" fill="#a8d8f5" stroke="#a8d8f5" stroke-width="1"/>
+<rect x="653" y="1180" width="14" height="210" rx="2" fill="#a8d8f5" stroke="#a8d8f5" stroke-width="1"/>
+<path d="M370 1178 L660 1178" fill="none" stroke="#1677b8" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="515.0" y="1168" font-size="14" fill="#1677b8" font-weight="600" text-anchor="middle">11. POST /api/invoices/{id}/close</text>
+<rect x="520" y="1210" width="1050" height="175" rx="9" fill="#ffffff" stroke="#9aa9bc" stroke-width="1.5" stroke-dasharray="7 5"/>
+<path d="M520 1219 Q520 1210 529 1210 H690 V1238 H520 Z" fill="#e2e8f0"/>
+<text x="535" y="1229" font-size="12" fill="#334155" font-weight="700" text-anchor="start">alt  •  Kiểm tra tổng tiền đã thanh toán</text>
+<rect x="536" y="1248" width="1018" height="53" rx="6" fill="#fff5f5"/>
+<text x="552" y="1267" font-size="13" fill="#c43d46" font-weight="700" text-anchor="start">[totalPaid &lt; total_amount]  •  Chưa thanh toán đủ</text>
+<path d="M660 1280 L370 1280" fill="none" stroke="#c43d46" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#returnArrow)"/>
+<text x="515.0" y="1274" font-size="12" fill="#c43d46" font-weight="600" text-anchor="middle">422 • Từ chối đóng hóa đơn</text>
+<line x1="536" y1="1310" x2="1554" y2="1310" stroke="#cbd5e1" stroke-dasharray="5 5"/>
+<rect x="536" y="1318" width="1018" height="53" rx="6" fill="#effaf5"/>
+<text x="552" y="1337" font-size="13" fill="#16845f" font-weight="700" text-anchor="start">[totalPaid ≥ total_amount]  •  Thanh toán đủ</text>
+<path d="M660 1355 L1530 1355" fill="none" stroke="#16845f" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1095.0" y="1346" font-size="12" fill="#16845f" font-weight="600" text-anchor="middle">12. DB::transaction: ServiceOrders paid, Booking checked_out, Room dirty</text>
+<path d="M1530 1400 L660 1400" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="1095.0" y="1390" font-size="12" fill="#64748b" font-weight="400" text-anchor="middle">Invoice.closed_at = now() • CSDL cập nhật thành công</text>
+<path d="M660 1428 L370 1428" fill="none" stroke="#64748b" stroke-width="1.9" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="515.0" y="1418" font-size="13" fill="#64748b" font-weight="400" text-anchor="middle">200 OK • Đã đóng hóa đơn và hoàn tất Check-out</text>
+<path d="M370 1455 L110 1455" fill="none" stroke="#172033" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="240.0" y="1445" font-size="13" fill="#172033" font-weight="600" text-anchor="middle">Thông báo hoàn tất thủ tục trả phòng</text>
+<rect x="34" y="1480" width="1832" height="150" rx="14" fill="#fffbeb" stroke="#b7791f" stroke-opacity=".45" stroke-width="1.5"/>
+<path d="M34 1494 Q34 1480 48 1480 H324 L340 1506 H34 Z" fill="#b7791f"/>
+<text x="54" y="1499" font-size="15" fill="#ffffff" font-weight="700" text-anchor="start">PHASE 5  •  HOUSEKEEPING TASK</text>
+<rect x="1793" y="1525" width="14" height="90" rx="2" fill="#f6d58a" stroke="#f6d58a" stroke-width="1"/>
+<path d="M1530 1538 L1800 1538" fill="none" stroke="#b7791f" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1665.0" y="1528" font-size="13" fill="#b7791f" font-weight="600" text-anchor="middle">13. Room = dirty → kích hoạt / tạo tác vụ dọn phòng</text>
+<path d="M1800 1560 C1885 1560, 1885 1594, 1800 1594" fill="none" stroke="#b7791f" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1900" y="1583" font-size="12" fill="#b7791f" font-weight="500" text-anchor="start">Nhân viên dọn phòng, thay drap và kiểm tra minibar</text>
+<path d="M1800 1605 L1530 1605" fill="none" stroke="#16845f" stroke-width="1.9" marker-end="url(#arrow)"/>
+<text x="1665.0" y="1596" font-size="12" fill="#16845f" font-weight="600" text-anchor="middle">14. PATCH /api/rooms/{id}/status → clean / available</text>
+<rect x="34" y="1630" width="1832" height="1" fill="#d8e0ea"/>
+<text x="54" y="1650" font-size="12" fill="#475569" font-weight="700" text-anchor="start">Chú giải:</text>
+<path d="M130 1646 L185 1646" fill="none" stroke="#172033" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="198" y="1650" font-size="11" fill="#475569" font-weight="400" text-anchor="start">Request / lời gọi</text>
+<path d="M360 1646 L415 1646" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#returnArrow)"/>
+<text x="428" y="1650" font-size="11" fill="#475569" font-weight="400" text-anchor="start">Response / dữ liệu trả về</text>
+<text x="1840" y="1650" font-size="10" fill="#94a3b8" font-weight="400" text-anchor="end">Sơ đồ dựa trên luồng HTML nguồn</text>
+</svg></main>
+<script>
+function downloadSvg() {
+  const svg = document.querySelector('svg');
+  const blob = new Blob([new XMLSerializer().serializeToString(svg)], {type:'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'checkout_billing_housekeeping_improved.svg';
+  a.click(); URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>

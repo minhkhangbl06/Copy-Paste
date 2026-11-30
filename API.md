@@ -299,3 +299,9 @@ Theo xác nhận người dùng 30/11, chỉ bốn nhóm thao tác đầu (mở/
 7. Kiểm tra mobile, Tab/Shift+Tab/Enter/Escape, mô tả lý do, trạng thái đang gửi, retry sau lỗi; mở dịch vụ chưa dùng/form Thêm không giữ lý do khóa từ dịch vụ trước. Assertions mô tả truy cập không thay cho thử screen reader thực.
 
 Catalog/lý do khóa và gỡ recovery mới triển khai/review, chưa có user acceptance. Khi kiểm tra auth, tự mở đăng nhập Guest/Staff, kiểm tra link còn lại/đăng ký Guest và đăng nhập bằng tài khoản tự chọn; không có luồng recovery để nghiệm thu. Chỉ ghi đạt cho thao tác thực sự được người dùng hoặc công cụ xác nhận; **CHỜ NGƯỜI DÙNG XEM XÉT** phần còn lại.
+
+## Tài liệu thiết kế và contract tham khảo
+
+[OpenAPI](docs/openapi-spec.yaml), các sơ đồ trong `docs/` và [SQL Server schema](hotel_database_sqlserver.sql) được giữ từ `main` để tra cứu thiết kế. Chúng chưa được đồng bộ đầy đủ với HotelUpdate: không dùng endpoint hoặc tên khóa trong tài liệu cũ thay cho route/controller/migration hiện tại.
+
+Phần quan hệ ERD trên `main` mô tả mô hình thiết kế riêng (UUID, liên kết guests/reviews, hóa đơn v2 và khóa chính theo booking). Đây không phải mô tả schema runtime đã được xác nhận. Với bản Laravel hiện tại, booking nhiều phòng được liên kết qua `booking_rooms`, đêm phòng qua `room_nights`; đơn dịch vụ, dòng hóa đơn và khoản thanh toán tham chiếu các model tương ứng. Xem [migrations](HotelReservation/backend/database/migrations) để xác định chính xác khóa, quan hệ và ràng buộc thực thi. Chưa có API ghi review dù tài liệu thiết kế có mô hình đánh giá.

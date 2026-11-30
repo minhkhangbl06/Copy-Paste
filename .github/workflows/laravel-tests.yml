@@ -25,6 +25,16 @@ jobs:
           tools: composer:v2
       - run: composer install --prefer-dist --no-interaction --no-progress
       - run: cp .env.example .env && php artisan key:generate
+      - name: Run PHP syntax lint (static check)
+        run: find app routes database tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Run PHP-CS-Fixer (Laravel Pint) code style analysis
+        continue-on-error: true
+        run: ./vendor/bin/pint --test --preset psr12 -v
+      - name: Validate OpenAPI 3.1 contract presence
+        working-directory: .
+        run: |
+          test -f docs/openapi-spec.yaml
+          grep -q '^openapi: 3\.1\.0' docs/openapi-spec.yaml
       - name: Run PHPUnit and enforce 60% line coverage
         run: php artisan test --coverage --min=60
       - uses: actions/setup-node@v6

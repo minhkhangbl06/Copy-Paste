@@ -1,0 +1,1055 @@
+openapi: 3.1.0
+info:
+  title: Hotel Reservation & Guest Service Management Platform API
+  version: 1.0.0
+  description: >
+    OpenAPI 3.1 contract for Course ID 502045 (Software Engineering - Topic 14:
+    Hotel Reservation & Guest Service Management Platform) built with PHP 8.2+ and Laravel 12.
+    All endpoints follow the unified JSON envelope `{ status, message, data }`.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local Laravel development server
+
+tags:
+  - name: Auth
+    description: Registration, login, profile, and logout (Laravel Sanctum)
+  - name: Rooms & Housekeeping
+    description: Room catalog, availability search, and housekeeping status updates
+  - name: Bookings
+    description: Multi-room/multi-night reservations, modifications, cancellation (BR-06), check-in/out
+  - name: Services & Service Orders
+    description: Hotel service catalog and per-room service ordering
+  - name: Invoices & Billing
+    description: Consolidated booking invoice preview, late checkout surcharge, payments, and closing
+  - name: Staff Portal
+    description: Authenticated staff workflows for multi-room bookings, deposit confirmation, checkout, and housekeeping tasks
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum Token
+
+  schemas:
+    SuccessResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        message:
+          type: string
+        data: {}
+
+    ErrorResponse:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: string
+          enum: [error]
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        role:
+          type: string
+          enum: [guest, receptionist, billing, housekeeping, service_staff, admin, manager]
+        phone: { type: [string, "null"] }
+        status: { type: string, example: ACTIVE }
+        last_login_at: { type: [string, "null"], format: date-time }
+
+    Room:
+      type: object
+      properties:
+        id: { type: integer }
+        room_number: { type: string, example: "101" }
+        room_type_id: { type: [integer, "null"] }
+        room_type: { type: string, example: Deluxe Double }
+        price_per_night: { type: string, example: "850000.00" }
+        floor: { type: [integer, "null"] }
+        status:
+          type: string
+          enum: [available, occupied, dirty, maintenance]
+
+    RoomNight:
+      type: object
+      properties:
+        id: { type: integer }
+        booking_room_id: { type: integer }
+        room_id: { type: integer }
+        stay_date: { type: string, format: date }
+        rate_applied: { type: string, example: "850000.00" }
+        status:
+          type: string
+          enum: [reserved, occupied, released]
+
+    BookingRoom:
+      type: object
+      properties:
+        id: { type: integer }
+        booking_id: { type: integer }
+        room_id: { type: integer }
+        check_in_date: { type: string, format: date }
+        check_out_date: { type: string, format: date }
+        price_per_night: { type: string }
+        total_room_amount: { type: string }
+        status:
+          type: string
+          enum: [reserved, occupied, checked_out, cancelled]
+        room:
+          $ref: "#/components/schemas/Room"
+        room_nights:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomNight"
+
+    Booking:
+      type: object
+      properties:
+        id: { type: integer }
+        booking_code: { type: string, example: BK-20261110-A1B2C }
+        user_id: { type: [integer, "null"] }
+        room_id: { type: [integer, "null"] }
+        guest_name: { type: string }
+        guest_phone: { type: string }
+        guest_email: { type: [string, "null"], format: email }
+        check_in_date: { type: string, format: date }
+        check_out_date: { type: string, format: date }
+        actual_checkout_at: { type: [string, "null"], format: date-time }
+        deposit_received_at: { type: [string, "null"], format: date-time }
+        total_room_amount: { type: string, example: "1700000.00" }
+        deposit_amount: { type: string, example: "850000.00" }
+        status:
+          type: string
+          enum: [pending, confirmed, checked_in, checked_out, cancelled]
+        notes: { type: [string, "null"] }
+        booking_rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingRoom"
+
+    Service:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string, example: Phở Bò Đặc Biệt }
+        category: { type: [string, "null"], example: food }
+        price: { type: string, example: "75000.00" }
+        unit: { type: [string, "null"], example: tô }
+        description: { type: [string, "null"] }
+        is_available: { type: boolean }
+
+    ServiceOrder:
+      type: object
+      properties:
+        id: { type: integer }
+        order_code: { type: string, example: SO-20261110-9X8Y7 }
+        booking_id: { type: integer }
+        booking_room_id: { type: [integer, "null"] }
+        room_id: { type: [integer, "null"] }
+        total_amount: { type: string, example: "150000.00" }
+        status:
+          type: string
+          enum: [pending, confirmed, in_progress, delivered, cancelled]
+        charge_to_room: { type: boolean }
+        is_paid: { type: boolean }
+        notes: { type: [string, "null"] }
+
+    InvoiceItem:
+      type: object
+      properties:
+        id: { type: integer }
+        invoice_id: { type: integer }
+        booking_room_id: { type: [integer, "null"] }
+        room_id: { type: [integer, "null"] }
+        item_type:
+          type: string
+          enum: [room_night, service, late_checkout, surcharge, discount, deposit]
+        description: { type: string }
+        quantity: { type: integer }
+        unit_price: { type: string }
+        amount: { type: string }
+
+    Invoice:
+      type: object
+      properties:
+        id: { type: integer }
+        invoice_code: { type: string, example: INV-20261112-AB12C }
+        booking_id: { type: integer }
+        room_charges: { type: string }
+        service_charges: { type: string }
+        late_checkout_fee: { type: string }
+        other_surcharges: { type: string }
+        deposit_deducted: { type: string }
+        tax_amount: { type: string }
+        total_amount: { type: string }
+        status:
+          type: string
+          enum: [unpaid, partially_paid, paid, cancelled]
+        issued_at: { type: [string, "null"], format: date-time }
+        paid_at: { type: [string, "null"], format: date-time }
+        closed_at: { type: [string, "null"], format: date-time }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceItem"
+
+    HousekeepingTask:
+      type: object
+      properties:
+        id: { type: integer }
+        room_id: { type: integer }
+        booking_id: { type: [integer, "null"] }
+        assigned_to: { type: [integer, "null"] }
+        task_type: { type: string, example: checkout_clean }
+        status:
+          type: string
+          enum: [pending, in_progress, done]
+        notes: { type: [string, "null"] }
+        scheduled_at: { type: [string, "null"], format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+
+paths:
+  # ==================== AUTH ====================
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new guest account
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 255 }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 72 }
+                phone: { type: string, maxLength: 20 }
+      responses:
+        "201":
+          description: Account registered and Bearer token issued.
+        "409":
+          description: Email already exists.
+        "422":
+          description: Validation error (including forbidden self-assigned role).
+        "429":
+          description: Rate limit exceeded (max 10 requests per 15 minutes).
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate user and issue Sanctum Bearer token
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200":
+          description: Login successful; returns `access_token`, `token_type`, `expires_in`, and `user`.
+        "401":
+          description: Invalid credentials.
+        "403":
+          description: Account is locked or inactive.
+        "429":
+          description: Rate limit exceeded (max 20 requests per 15 minutes).
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Retrieve authenticated user profile
+      operationId: getCurrentUser
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Authenticated user profile.
+        "401":
+          description: Unauthenticated.
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current access token and log out
+      operationId: logoutUser
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204":
+          description: Logged out successfully.
+        "401":
+          description: Unauthenticated.
+
+  # ==================== ROOMS & HOUSEKEEPING ====================
+  /api/rooms:
+    get:
+      tags: [Rooms & Housekeeping]
+      summary: List all rooms with optional type and status filters
+      operationId: listRooms
+      parameters:
+        - name: room_type
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [available, occupied, dirty, maintenance]
+      responses:
+        "200":
+          description: List of rooms.
+
+  /api/rooms/available:
+    get:
+      tags: [Rooms & Housekeeping]
+      summary: Search available rooms for a date range
+      operationId: getAvailableRooms
+      parameters:
+        - name: check_in_date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: check_out_date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: room_type
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Available rooms excluding overlapping `room_nights`, `booking_rooms`, `bookings`, and `maintenance` rooms.
+        "422":
+          description: Invalid date range.
+
+  /api/rooms/{id}:
+    get:
+      tags: [Rooms & Housekeeping]
+      summary: Get details of a single room
+      operationId: showRoom
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Room details.
+        "404":
+          description: Room not found.
+
+  /api/rooms/{id}/status:
+    patch:
+      tags: [Rooms & Housekeeping]
+      summary: Update room housekeeping/maintenance status
+      operationId: updateRoomStatus
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [clean, available, dirty, cleaning, maintenance]
+                note: { type: string, maxLength: 255 }
+      responses:
+        "200":
+          description: Room status updated.
+        "403":
+          description: Unauthorized role or non-admin attempting maintenance status.
+        "409":
+          description: Room is occupied or has an active housekeeping task.
+
+  # ==================== BOOKINGS ====================
+  /api/bookings:
+    get:
+      tags: [Bookings]
+      summary: List bookings (guests only see their own bookings)
+      operationId: listBookings
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: check_in_date
+          in: query
+          schema: { type: string, format: date }
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of bookings with linked rooms.
+
+    post:
+      tags: [Bookings]
+      summary: Create a single or multi-room booking with per-night locking
+      operationId: createBooking
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guest_name, guest_phone, room_ids, check_in_date, check_out_date]
+              properties:
+                guest_name: { type: string, maxLength: 255 }
+                guest_phone: { type: string, maxLength: 20 }
+                guest_email: { type: string, format: email }
+                notes: { type: string }
+                room_ids:
+                  type: array
+                  minItems: 1
+                  items: { type: integer }
+                check_in_date: { type: string, format: date }
+                check_out_date: { type: string, format: date }
+      responses:
+        "201":
+          description: Booking created with `booking_rooms` and `room_nights`, weekend surcharge (+15% Fri/Sat), and deposit quote.
+        "409":
+          description: Room conflict or room under maintenance (entire transaction rolled back).
+        "422":
+          description: Validation error.
+
+  /api/bookings/{id}:
+    get:
+      tags: [Bookings]
+      summary: Show booking details including rooms, nights, service orders, and invoice
+      operationId: showBooking
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Booking detail object.
+        "403":
+          description: Guest attempting to view another guest's booking.
+        "404":
+          description: Booking not found.
+
+    patch:
+      tags: [Bookings]
+      summary: Update booking dates, rooms, or guest details with conflict checking
+      operationId: updateBooking
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                room_id: { type: integer }
+                room_ids:
+                  type: array
+                  items: { type: integer }
+                check_in_date: { type: string, format: date }
+                check_out_date: { type: string, format: date }
+                guest_name: { type: string }
+                guest_phone: { type: string }
+                guest_email: { type: string, format: email }
+                notes: { type: string }
+      responses:
+        "200":
+          description: Booking updated and room nights recalculated.
+        "400":
+          description: Booking status does not allow modification.
+        "403":
+          description: Forbidden for non-owner guest.
+        "409":
+          description: Schedule conflict detected.
+
+  /api/bookings/{id}/cancel:
+    post:
+      tags: [Bookings]
+      summary: Cancel booking, release room nights, and calculate deposit refund (BR-06)
+      operationId: cancelBooking
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Cancelled; refund rate is 100% (>=48h), 50% (24-48h), or 0% (<24h).
+        "400":
+          description: Booking already cancelled or checked out.
+        "403":
+          description: Forbidden for non-owner guest.
+
+  /api/bookings/{id}/check-in:
+    post:
+      tags: [Bookings]
+      summary: Check in a booking and mark assigned rooms occupied
+      operationId: checkInBooking
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Booking checked in.
+        "400":
+          description: Invalid booking or room state.
+        "403":
+          description: Staff role required.
+
+  /api/bookings/{id}/check-out:
+    post:
+      tags: [Bookings]
+      summary: Check out a booking, mark rooms dirty, and create housekeeping tasks
+      operationId: checkOutBooking
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actual_checkout_at: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Booking checked out and housekeeping tasks created.
+        "400":
+          description: Booking is not currently checked in.
+
+  # ==================== SERVICES & SERVICE ORDERS ====================
+  /api/services:
+    get:
+      tags: [Services & Service Orders]
+      summary: List available hotel services
+      operationId: listServices
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: all
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: List of services.
+
+    post:
+      tags: [Services & Service Orders]
+      summary: Create a new hotel service (Admin only)
+      operationId: createService
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, price]
+              properties:
+                name: { type: string }
+                category: { type: string }
+                price: { type: number, minimum: 0 }
+                unit: { type: string }
+                description: { type: string }
+                is_available: { type: boolean }
+      responses:
+        "201":
+          description: Service created.
+        "403":
+          description: Admin role required.
+
+  /api/services/{id}:
+    get:
+      tags: [Services & Service Orders]
+      summary: Show single service detail
+      operationId: showService
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Service detail.
+        "404":
+          description: Service not found.
+
+  /api/service-orders:
+    get:
+      tags: [Services & Service Orders]
+      summary: List room service orders (Staff)
+      operationId: listServiceOrders
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: booking_id
+          in: query
+          schema: { type: integer }
+        - name: booking_room_id
+          in: query
+          schema: { type: integer }
+        - name: room_id
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of service orders.
+
+    post:
+      tags: [Services & Service Orders]
+      summary: Create a room service order tied to a specific booking room
+      operationId: createServiceOrder
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booking_id, items]
+              properties:
+                booking_id: { type: integer }
+                booking_room_id: { type: integer }
+                room_id: { type: integer }
+                charge_to_room: { type: boolean, default: true }
+                notes: { type: string }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [service_id, quantity]
+                    properties:
+                      service_id: { type: integer }
+                      quantity: { type: integer, minimum: 1 }
+      responses:
+        "201":
+          description: Service order created.
+        "422":
+          description: Booking checked out/cancelled or invalid payload.
+
+  /api/service-orders/{id}/status:
+    patch:
+      tags: [Services & Service Orders]
+      summary: Update service order fulfillment status
+      operationId: updateServiceOrderStatus
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [pending, confirmed, in_progress, delivered, cancelled]
+      responses:
+        "200":
+          description: Status updated.
+        "409":
+          description: Booking already checked out.
+        "422":
+          description: Cannot cancel a delivered order.
+
+  /api/service-orders/{id}/pay:
+    post:
+      tags: [Services & Service Orders]
+      summary: Pay a service order separately from the room invoice
+      operationId: payServiceOrder
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payment_method]
+              properties:
+                payment_method:
+                  type: string
+                  enum: [cash, credit_card, bank_transfer, vnpay, momo]
+                transaction_code: { type: string }
+                notes: { type: string }
+      responses:
+        "200":
+          description: Service order paid.
+        "422":
+          description: Order already paid (duplicate payment blocked).
+
+  # ==================== INVOICES & BILLING ====================
+  /api/bookings/{booking_id}/invoice/preview:
+    get:
+      tags: [Invoices & Billing]
+      summary: Preview consolidated booking charges before issuing invoice
+      operationId: previewInvoice
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: checkout_time
+          in: query
+          schema: { type: string, format: date-time }
+        - name: other_surcharges
+          in: query
+          schema: { type: number, minimum: 0 }
+      responses:
+        "200":
+          description: Itemized preview of room nights, service orders, late checkout fee, deposit deduction, and 8% VAT.
+        "403":
+          description: Forbidden for non-owner guest.
+
+  /api/bookings/{booking_id}/late-checkout:
+    post:
+      tags: [Invoices & Billing]
+      summary: Calculate late checkout surcharge independently
+      operationId: calculateLateCheckout
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                checkout_time: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Late checkout calculation (30m grace, 12:30-15:00 30%, 15:00-18:00 50%, >18:00 100%).
+
+  /api/bookings/{booking_id}/invoice:
+    post:
+      tags: [Invoices & Billing]
+      summary: Generate or refresh the single consolidated invoice for a booking
+      operationId: generateInvoice
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                checkout_time: { type: string, format: date-time }
+                other_surcharges: { type: number, minimum: 0 }
+                notes: { type: string }
+      responses:
+        "200":
+          description: Consolidated invoice and `invoice_items` saved.
+
+  /api/invoices:
+    get:
+      tags: [Invoices & Billing]
+      summary: List invoices (guests only see their own invoices)
+      operationId: listInvoices
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of invoices.
+
+  /api/invoices/{id}:
+    get:
+      tags: [Invoices & Billing]
+      summary: Show single invoice with per-room items and payments
+      operationId: showInvoice
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Invoice detail.
+        "403":
+          description: Forbidden for non-owner guest.
+        "404":
+          description: Invoice not found.
+
+  /api/invoices/{id}/pay:
+    post:
+      tags: [Invoices & Billing]
+      summary: Record a full or partial payment against an invoice
+      operationId: recordInvoicePayment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, payment_method]
+              properties:
+                amount: { type: number, minimum: 1 }
+                payment_method:
+                  type: string
+                  enum: [cash, credit_card, bank_transfer]
+                notes: { type: string }
+      responses:
+        "200":
+          description: Payment recorded; invoice becomes `partially_paid` or `paid`.
+
+  /api/invoices/{id}/close:
+    post:
+      tags: [Invoices & Billing]
+      summary: Close a fully paid invoice and complete check-out
+      operationId: closeInvoice
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Invoice closed, booking marked `checked_out`, rooms marked `dirty`.
+        "422":
+          description: Blocked because total paid is less than `total_amount`.
+
+  # ==================== STAFF PORTAL ====================
+  /api/staff/bookings:
+    get:
+      tags: [Staff Portal]
+      summary: List all bookings with linked rooms (Receptionist/Admin/Manager)
+      operationId: staffListBookings
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: List of bookings.
+    post:
+      tags: [Staff Portal]
+      summary: Create a multi-room booking via Staff Portal
+      operationId: staffCreateBooking
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guest_name, guest_phone, room_ids, check_in_date, check_out_date]
+              properties:
+                guest_name: { type: string }
+                guest_phone: { type: string }
+                room_ids:
+                  type: array
+                  minItems: 1
+                  items: { type: integer }
+                check_in_date: { type: string, format: date }
+                check_out_date: { type: string, format: date }
+      responses:
+        "201":
+          description: Multi-room staff booking created.
+        "409":
+          description: Room conflict or unavailable room.
+
+  /api/staff/bookings/{id}/deposit:
+    post:
+      tags: [Staff Portal]
+      summary: Confirm deposit receipt for a booking (idempotent)
+      operationId: staffConfirmDeposit
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Deposit receipt timestamp recorded.
+        "409":
+          description: Booking cannot confirm deposit.
+
+  /api/staff/bookings/{id}/check-in:
+    post:
+      tags: [Staff Portal]
+      summary: Check in all rooms of a staff booking (requires confirmed deposit)
+      operationId: staffCheckIn
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Booking and all rooms marked occupied.
+        "409":
+          description: Deposit not confirmed or room not available.
+
+  /api/staff/bookings/{id}/checkout:
+    get:
+      tags: [Staff Portal]
+      summary: Preview consolidated checkout balance for a staff booking
+      operationId: staffPreviewCheckout
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Checkout charges and `remaining` amount.
+    post:
+      tags: [Staff Portal]
+      summary: Pay remaining balance, close invoice, check out rooms, and create housekeeping tasks (idempotent)
+      operationId: staffCheckout
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, payment_method]
+              properties:
+                amount: { type: number, minimum: 0 }
+                payment_method:
+                  type: string
+                  enum: [cash, credit_card, bank_transfer, vnpay, momo]
+      responses:
+        "200":
+          description: Checkout completed (or existing paid invoice returned on replay).
+        "409":
+          description: Underpayment/amount mismatch or invalid state.
+
+  /api/staff/service-orders:
+    post:
+      tags: [Staff Portal]
+      summary: Record a service order for an occupied room in a checked-in booking
+      operationId: staffCreateServiceOrder
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201":
+          description: Service order recorded.
+        "409":
+          description: Booking not checked in.
+        "422":
+          description: Selected room does not belong to booking.
+
+  /api/staff/housekeeping/tasks:
+    get:
+      tags: [Staff Portal]
+      summary: List housekeeping tasks with event audit trail
+      operationId: staffListHousekeepingTasks
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: List of housekeeping tasks and events.
+
+  /api/staff/housekeeping/tasks/{id}:
+    patch:
+      tags: [Staff Portal]
+      summary: Advance housekeeping task status (pending -> in_progress -> done)
+      operationId: staffUpdateHousekeepingTask
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [in_progress, done]
+      responses:
+        "200":
+          description: Task updated and event logged; room becomes `available` when `done`.
+        "403":
+          description: Housekeeping/Admin/Manager role required.
+        "409":
+          description: Invalid status transition.
