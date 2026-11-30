@@ -12,6 +12,8 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    env:
+      TEMP: ${{ runner.temp }}
     defaults:
       run:
         working-directory: HotelReservation/backend
@@ -42,6 +44,11 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: HotelReservation/backend/tests/Api/package-lock.json
+      - name: Install Playwright dependencies and Chromium
+        run: |
+          npm --prefix tests/Api ci
+          cd tests/Api
+          npx playwright install --with-deps chromium
       - name: Run Guest frontend JavaScript tests
         working-directory: HotelReservation/frontend/guest
         run: node --test tests/*.test.cjs
@@ -57,5 +64,4 @@ jobs:
         run: |
           touch "$DB_DATABASE"
           php artisan migrate --seed --force
-          npm --prefix tests/Api ci
           npm --prefix tests/Api test
