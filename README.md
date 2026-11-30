@@ -66,6 +66,12 @@ docker compose down -v
 
 ---
 
+## Demo Guest Portal
+
+- [Mở giao diện Guest trên Vercel](https://copy-paste-hotel-guest.vercel.app).
+- Để trình diễn đăng nhập, tìm phòng và đặt phòng, chạy Guest và API Laravel trên cùng laptop theo [kịch bản demo](docs/DEMO_SCRIPT.md).
+- Xem [hướng dẫn Staff Portal](HotelReservation/frontend/staff/README.md) để chuẩn bị tài khoản demo và chạy luồng lễ tân, thanh toán và buồng phòng.
+
 ## 🚀 Hướng dẫn khởi chạy thủ công cục bộ (Local Development)
 
 Nếu bạn muốn chạy trực tiếp không qua Docker (sử dụng PHP và SQLite/MySQL cục bộ):
