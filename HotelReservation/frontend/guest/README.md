@@ -1,94 +1,105 @@
-# Frontend Guest — tích hợp API
+# Frontend Guest — Guest Portal
 
-Phạm vi thay đổi chỉ nằm trong `HotelReservation/frontend/guest`. Không thay đổi
-controller, route, model, migration hoặc kiểm thử của backend.
+Giao diện phía khách hàng của **Hotel Reservation & Guest Service Management Platform**.
+Xây dựng bằng HTML/CSS/JavaScript thuần — không dùng framework hay build tool.
 
-## Chạy
+Tài liệu kỹ thuật đầy đủ: [`docs/FRONTEND_GUIDE.md`](../../../docs/FRONTEND_GUIDE.md)
 
-Frontend dùng HTML/CSS/JavaScript thuần, không cần npm/build. Từ thư mục gốc repo:
+---
+
+## Chạy Guest Portal
+
+Frontend không cần npm hay build. Chuẩn bị và chạy backend theo [Frontend Guide](../../../docs/FRONTEND_GUIDE.md#2-khởi-động-guest-portal), giữ API chạy tại `http://127.0.0.1:8000`. Tài khoản Guest seed: `guest@hotel.example.test` / `Password@123` (chỉ dùng local).
+
+Mở PowerShell thứ hai tại **thư mục gốc repository**:
 
 ```powershell
-python -m http.server 5500 --bind 127.0.0.1
+php -S 127.0.0.1:5500 -t .\HotelReservation\frontend
 ```
 
-Mở `http://127.0.0.1:5500/HotelReservation/frontend/guest/`.
-Cấu hình URL API tại `assets/js/guest-config.js`; mặc định là
-`http://127.0.0.1:8000/api`. Nhóm backend vận hành API và cấu hình CORS cho origin
-frontend. Không có migration nào đi kèm phần Guest này.
+Mở trình duyệt tại:
 
-## Endpoint thực tế đang dùng
+```
+http://127.0.0.1:5500/guest/
+```
 
-| Thao tác | API |
-| --- | --- |
-| Đăng ký, đăng nhập | `POST /auth/register`, `POST /auth/login` |
-| Xác minh phiên, đăng xuất | `GET /auth/me`, `POST /auth/logout` |
-| Danh mục, tìm phòng trống | `GET /rooms`, `GET /rooms/available` |
-| Đặt nhiều phòng | Một lần `POST /bookings` với `room_ids`, `check_in_date`, `check_out_date`, `guest_name`, `guest_phone` |
-| Đọc lại booking | `GET /bookings/{id}` |
-| Tìm hóa đơn đã phát hành của booking | `GET /invoices?search={booking_code}`, lọc đúng `booking_id` rồi đọc `GET /invoices/{id}` |
-| Bảng kê chưa phát hành hóa đơn | `GET /bookings/{id}/invoice/preview` |
-| Gọi dịch vụ | `POST /service-orders` |
+> Phải chạy qua HTTP server — không mở file trực tiếp bằng `file://`.
 
-Không còn endpoint tự đề xuất `/guest/*` hoặc dữ liệu mẫu dự phòng. Mật khẩu chỉ
-gửi đến API, không lưu. Bearer token và thời hạn theo server nằm trong session của tab.
+---
 
-## Đặt nhiều phòng và xem lại
+## Cấu hình URL API
 
-API hiện tại tạo một booking riêng cho từng phòng dù nhận nhiều `room_ids` trong
-cùng request. Frontend xử lý toàn bộ mảng kết quả, giữ nguyên các ID/mã booking do
-server cấp và hiển thị cùng nhau như một lượt đặt; không tự tạo mã booking giả.
-Nếu server trả một booking có `booking_rooms`, frontend cũng đọc phân phòng đó.
+Chỉnh sửa tại [`assets/js/guest-config.js`](assets/js/guest-config.js):
 
-Trang đặt phòng kiểm tra lại phòng trống qua API. Giá trước khi gửi là tạm tính
-theo giá cơ bản, chưa gồm phụ thu. Tổng tiền chính thức/cọc yêu cầu trên hóa đơn
-được lấy từ booking và hóa đơn server trả về.
+```js
+window.GUEST_API_BASE_URL = "http://127.0.0.1:8000/api";
+```
 
-Do API danh sách booking hiện chưa giới hạn theo tài khoản Guest, frontend không
-tải danh sách của toàn bộ khách. `bookingReceipts` chỉ lưu nhóm ID thật của các
-booking vừa tạo trong phiên đăng nhập; mỗi lần mở trang đều đọc lại dữ liệu qua API.
-Không lưu số tiền, trạng thái hoặc dữ liệu hóa đơn vào kho dữ liệu giả cục bộ.
-Danh sách này không phải lịch sử đầy đủ trên thiết bị khác hoặc sau khi đăng xuất.
-Receipt phục vụ điều hướng, không thay thế phân quyền ở server.
+Thay đổi giá trị này khi backend chạy ở host/port khác.
 
-## Dịch vụ và hóa đơn
+Các endpoint trong bảng dưới được nối với URL API này (đã bao gồm `/api`).
 
-Khách chọn lượt đặt rồi chọn phòng đang lưu trú. Request dịch vụ chứa `booking_id`
-của phòng đó, `room_id` và `booking_room_id` nếu server có phân phòng. Phần `items`
-chứa `service_id`, `quantity`; danh mục và giá lấy từ `GET /services`.
+Home và tìm phòng mở được khi chưa đăng nhập. Bước xác nhận đặt phòng yêu cầu tài khoản Guest; đăng nhập xong sẽ quay lại lựa chọn phòng đang có.
 
-API danh sách đơn dịch vụ hiện dành cho nhân viên. Guest đọc các dịch vụ đang ghi
-vào phòng từ `unpaid_service_orders` của bảng kê. Giao diện ghi rõ đây không phải
-lịch sử đầy đủ của các đơn đã hủy/thanh toán riêng.
+---
 
-Hóa đơn đã phát hành đọc dòng `items` (bảng `invoice_items`); bảng kê tạm đọc
-`invoice_items`. Frontend nhóm theo `booking_room_id` hoặc `room_id`, giữ khoản
-chung riêng, không tự dựng dòng hóa đơn theo giá phòng hiện tại. Nếu một hóa đơn
-không tải được thì không hiển thị tổng thiếu như thể đã tải đủ.
+## Các màn hình và API tương ứng
 
-## Giới hạn dữ liệu backend
+| Màn hình | File | API chính |
+|---|---|---|
+| Trang chủ | `index.html` | `GET /rooms` |
+| Tìm phòng trống | `pages/rooms.html` | `GET /rooms/available` |
+| Xác nhận đặt phòng | `pages/booking.html` | `POST /bookings` |
+| Hóa đơn / bảng kê | `pages/invoice.html` | `GET /bookings/{id}/invoice/preview`, `GET /invoices/{id}` |
+| Danh sách booking | `pages/my-bookings.html` | `GET /bookings/{id}` (nhiều lần) |
+| Gọi dịch vụ | `pages/services.html` | `GET /services`, `POST /service-orders` |
+| Lịch sử dịch vụ | `pages/service-history.html` | `GET /bookings/{id}/invoice/preview` |
+| Thông tin tài khoản | `pages/profile.html` | `GET /auth/me` |
+| Đánh giá | `pages/review.html` | ❌ Chưa có API |
+| Đăng nhập | `auth/login.html` | `POST /auth/login` |
+| Đăng ký | `auth/register.html` | `POST /auth/register` |
 
-- `main` cũ chưa trả `invoice_items`. Chi tiết theo phòng cần backend có cập nhật
-  của nhánh `Khang`, commit `20f191c5e112defeef71319e886461c8f0de78a9`. Frontend không
-  thay đổi hoặc tự gộp commit đó vào backend của nhóm.
-- Backend đã kiểm tra chưa trả xác nhận thu cọc (`deposit_status`,
-  `deposit_paid_amount`). Frontend hiển thị chưa có thông tin; không suy ra đã cọc
-  từ `deposit_amount`, trạng thái confirmed, hay số tiền API đang khấu trừ.
-  Khi server có các trường này, giao diện đọc và hiển thị trực tiếp.
-- Backend hiện khấu trừ `deposit_amount` khi tính hóa đơn; đây là chính sách/API
-  hiện tại, không phải chứng từ đã nhận cọc do frontend xác nhận.
-- Phân quyền sở hữu booking/hóa đơn và lịch sử Guest trên mọi thiết bị cần được
-  nhóm backend thực hiện. Không thể bảo đảm việc này chỉ bằng JavaScript.
-- Phục hồi mật khẩu, cập nhật hồ sơ và đánh giá chưa có API; frontend không báo
-  thành công giả. Hồ sơ hiển thị dữ liệu từ `/auth/me`.
+---
 
-## Kiểm tra
+## Luồng đặt phòng (tóm tắt)
+
+```
+Tìm phòng (rooms.html)
+  → Chọn ≥1 phòng → Xác nhận (booking.html)
+  → POST /bookings → Nhận mã booking ngay lập tức
+  → Xem bảng kê tạm tính (invoice.html)
+  → [Nếu có yêu cầu cọc] Lễ tân xác nhận đã thu cọc qua Staff Portal
+  → [Lễ tân] Check-in → booking: checked_in
+  → Gọi dịch vụ (services.html) ← tùy chọn
+  → [Lễ tân] Đóng hóa đơn → xem hóa đơn chính thức (invoice.html)
+```
+
+**Lưu ý quan trọng:** Mã booking được tạo ngay sau `POST /bookings` — không cần thu cọc trước. Lễ tân ghi nhận đã thu cọc qua `POST /staff/bookings/{id}/deposit`. Booking có yêu cầu cọc chỉ được check-in sau khi xác nhận; check-in còn kiểm tra trạng thái booking và phòng. Thao tác xác nhận này không chứng minh có thanh toán trực tuyến.
+
+Xem [Activity Diagram (PDF, A3 dọc)](../../../docs/uml-activity-booking.pdf).
+
+---
+
+## Giới hạn hiện tại
+
+| Chức năng | Trạng thái |
+|---|---|
+| **Lịch sử booking đầy đủ** (sau đăng xuất / thiết bị khác) | ❌ Chưa có — `My Bookings` chỉ lưu ID booking trong phiên trình duyệt hiện tại |
+| **Phục hồi mật khẩu** | ❌ Chưa có API — form hiển thị nhưng chưa hoạt động |
+| **Cập nhật hồ sơ** | ❌ Chưa có API |
+| **Đánh giá lưu trú** | ❌ Chưa có API |
+| **Lọc số khách / loại phòng từ Home** | Chưa lọc sức chứa theo `guests`; khi tìm bằng ngày từ Home cần chọn lại loại phòng tại màn hình tìm kiếm |
+| **Trạng thái cọc** | Guest đọc `deposit_status` / `deposit_paid_amount`; Staff ghi `deposit_received_at`. Guest chưa chuyển đổi trường này nên có thể chưa hiển thị xác nhận dù Staff đã thu cọc |
+| **Chi tiết hóa đơn theo phòng** | Đã có trên `main`; adapter đọc `invoice_items` hoặc `items` của hóa đơn, nhóm theo `booking_room_id` / `room_id` |
+
+---
+
+## Kiểm thử
 
 ```powershell
 node --test HotelReservation/frontend/guest/tests/*.test.cjs
 ```
 
-Kiểm tra adapter/phiên/nhóm dòng hóa đơn dùng fixture kiểm thử. Đã kiểm tra trình
-duyệt với API chạy từ bản sao nguyên trạng nhánh `Khang`: đăng ký, chọn hai phòng,
-tạo booking, gọi dịch vụ cho phòng 102, bảng kê và hóa đơn chính thức có chi tiết
-đúng phòng. Database và bản sao API kiểm thử tách riêng trong `tests/.runtime/`
-(được Git bỏ qua), không thay đổi mã nguồn hoặc database backend ứng dụng.
+---
+
+Xem thêm: [`docs/FRONTEND_GUIDE.md`](../../../docs/FRONTEND_GUIDE.md) — cấu trúc JavaScript, vai trò từng file, phân quyền backend, thứ tự tải script.
