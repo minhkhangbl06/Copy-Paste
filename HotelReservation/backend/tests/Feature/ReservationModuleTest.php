@@ -3,18 +3,25 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 use App\Models\Room;
 use App\Models\Booking;
+use App\Models\User;
 use Carbon\Carbon;
 
 class ReservationModuleTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected User $guest;
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->guest = User::factory()->create(['role' => 'guest']);
+        Sanctum::actingAs($this->guest);
 
         // Nạp sẵn 2 phòng mẫu để test
         Room::create([
@@ -114,6 +121,7 @@ class ReservationModuleTest extends TestCase
         $room = Room::first();
         $booking = Booking::create([
             'booking_code'      => 'BK-CANCEL-TEST',
+            'user_id'           => $this->guest->id,
             'room_id'           => $room->id,
             'guest_name'        => 'Khach Huy',
             'guest_phone'       => '0900000003',

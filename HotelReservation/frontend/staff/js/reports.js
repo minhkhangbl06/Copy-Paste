@@ -3,7 +3,7 @@
  * File: HotelReservation/frontend/staff/js/reports.js
  * Author: Pham Quang Duy (Staff Frontend Lead)
  *
- * Nguồn dữ liệu: Tổng hợp từ StaffAPI.getDashboardSummary() + getBookings() + getRooms() + getInvoices() + getServiceOrders()
+ * Nguồn dữ liệu: Tổng hợp từ StaffAPI.getDashboardSummary() + getBookings() + getRooms() + getCompletedStayReceipts() + getServiceOrders()
  * Hiển thị bằng CSS thuần (không phụ thuộc Chart.js hay thư viện bên ngoài).
  */
 
@@ -18,11 +18,6 @@ document.addEventListener("DOMContentLoaded", function () {
   var refreshBtn       = document.getElementById("refresh-btn");
   var toastElem        = document.getElementById("toast");
 
-  var modeBadgeElem        = document.getElementById("mode-badge");
-  var modeToggleBtnElem    = document.getElementById("mode-toggle-btn");
-  var modeNoticeBannerElem = document.getElementById("mode-notice-banner");
-  var switchToApiBtnElem   = document.getElementById("switch-to-api-btn");
-  var enableMockBtnElem    = document.getElementById("enable-mock-btn");
   var retryBtnElem         = document.getElementById("retry-btn");
 
   var reportErrorElem     = document.getElementById("report-error");
@@ -35,6 +30,12 @@ document.addEventListener("DOMContentLoaded", function () {
   var kpiServices      = document.getElementById("kpi-services");
   var kpiOccupancySub  = document.getElementById("kpi-occupancy-sub");
   var kpiRevenueSub    = document.getElementById("kpi-revenue-sub");
+  var revenueWarning   = document.getElementById("kpi-revenue-warning");
+  var revenueDetails   = document.getElementById("kpi-revenue-details");
+  var revenueStatus    = document.getElementById("kpi-revenue-status");
+  var revenueDeposit   = document.getElementById("kpi-revenue-deposit");
+  var revenueInvoices  = document.getElementById("kpi-revenue-invoices");
+  var revenueServices  = document.getElementById("kpi-revenue-services");
   var kpiBookingsSub   = document.getElementById("kpi-bookings-sub");
   var kpiServicesSub   = document.getElementById("kpi-services-sub");
 
@@ -71,24 +72,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   if (backdropElem) backdropElem.addEventListener("click", function () { setSidebarState(false); });
 
-  /* ── 3. Mode UI ── */
-  function updateModeUI() {
-    if (typeof StaffAPI === 'undefined') return;
-    var info = StaffAPI.getModeInfo();
-    if (modeBadgeElem) { modeBadgeElem.textContent = info.badgeText; modeBadgeElem.className = "mode-badge " + info.badgeClass; }
-    if (modeNoticeBannerElem) modeNoticeBannerElem.hidden = !info.isMock;
-  }
-  if (modeToggleBtnElem) {
-    modeToggleBtnElem.addEventListener("click", function () { if (typeof StaffAPI === 'undefined') return; StaffAPI.toggleMockMode(); updateModeUI(); loadReportData(); });
-  }
-  if (switchToApiBtnElem) {
-    switchToApiBtnElem.addEventListener("click", function () { if (typeof StaffAPI === 'undefined') return; StaffAPI.setMockMode(false); updateModeUI(); loadReportData(); });
-  }
-  if (enableMockBtnElem) {
-    enableMockBtnElem.addEventListener("click", function () { if (typeof StaffAPI === 'undefined') return; StaffAPI.setMockMode(true); updateModeUI(); loadReportData(); });
-  }
+  /* ── 3. Thử kết nối lại ── */
   if (retryBtnElem) retryBtnElem.addEventListener("click", function () { loadReportData(); });
-  window.addEventListener('staff:mode-change', function () { updateModeUI(); loadReportData(); });
 
   /* ── 4. Toast ── */
   function showToast(message, type) {
@@ -120,11 +105,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
     var html = '<div class="bar-chart-container">';
     segments.forEach(function (seg) {
-      var heightPct = Math.max(4, Math.round((seg.value / maxVal) * 100));
+      var heightPct = seg.value > 0 ? Math.max(8, Math.round((seg.value / maxVal) * 100)) : 2;
       html +=
         '<div class="bar-col">' +
           '<div class="bar-label-top">' + safeEscape(String(seg.value)) + '</div>' +
-          '<div class="bar-segment' + (seg.secondary ? ' bar-secondary' : '') + '" style="height:' + heightPct + '%;" title="' + safeEscape(seg.label) + ': ' + seg.value + '"></div>' +
+          '<div class="bar-track">' +
+            '<div class="bar-segment' + (seg.secondary ? ' bar-secondary' : '') + '" style="height:' + heightPct + '%;" title="' + safeEscape(seg.label) + ': ' + seg.value + '"></div>' +
+          '</div>' +
           '<div class="bar-label-bottom">' + safeEscape(seg.label) + '</div>' +
         '</div>';
     });
@@ -179,9 +166,9 @@ document.addEventListener("DOMContentLoaded", function () {
     var html =
       '<div class="donut-wrap">' +
         '<svg class="donut-svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
-          '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#f1f5f9" stroke-width="20"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#E2DDD5" stroke-width="20"/>' +
           svgPaths +
-          '<text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#233e57">' + total + '</text>' +
+          '<text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#214235">' + total + '</text>' +
         '</svg>' +
         '<div class="donut-legend">' + legendHtml + '</div>' +
       '</div>';
@@ -202,11 +189,11 @@ document.addEventListener("DOMContentLoaded", function () {
       pending:     'Chờ xác nhận'
     };
     var colors = {
-      confirmed:   '#2563eb',
-      checked_in:  '#059669',
-      checked_out: '#64748b',
-      cancelled:   '#dc2626',
-      pending:     '#d97706'
+      confirmed:   '#214235',
+      checked_in:  '#1E6B43',
+      checked_out: '#5C635E',
+      cancelled:   '#B42318',
+      pending:     '#B46927'
     };
 
     var total = bookings.length;
@@ -236,38 +223,65 @@ document.addEventListener("DOMContentLoaded", function () {
   async function loadReportData() {
     if (typeof StaffAPI === 'undefined') return;
     if (reportErrorElem) reportErrorElem.hidden = true;
+    if (kpiRevenue) kpiRevenue.textContent = '—';
+    if (kpiRevenueSub) kpiRevenueSub.textContent = 'Đang xác minh chứng từ';
+    if (revenueWarning) { revenueWarning.hidden = true; revenueWarning.textContent = ''; }
+    if (revenueDetails) { revenueDetails.hidden = true; revenueDetails.open = false; }
+    [revenueStatus, revenueDeposit, revenueInvoices, revenueServices].forEach(function (elem) {
+      if (elem) elem.textContent = '';
+    });
+
+    var role = StaffAPI.getCurrentRole();
+    var canReadServiceOrders = role
+      ? ['service_staff', 'receptionist', 'admin', 'manager'].includes(role)
+      : false;
+    var svcCard = kpiServices && typeof kpiServices.closest === 'function' ? kpiServices.closest('.kpi-card') : null;
+    if (svcCard) svcCard.hidden = !canReadServiceOrders;
 
     try {
       var results = await Promise.all([
         StaffAPI.getRooms(),
         StaffAPI.getBookings(),
-        StaffAPI.getInvoices(),
-        StaffAPI.getServiceOrders()
+        StaffAPI.getCompletedStayReceipts(),
+        canReadServiceOrders ? StaffAPI.getServiceOrders() : Promise.resolve(null)
       ]);
 
       var rooms    = results[0].data || [];
       var bookings = results[1].data || [];
-      var invoices = results[2].data || [];
-      var orders   = results[3].data || [];
+      var receipts = results[2].data;
+      var orders   = results[3] && results[3].data ? results[3].data : [];
 
       /* ── KPIs ── */
       var totalRooms    = rooms.length;
       var occupiedRooms = rooms.filter(function (r) { return r.status === 'occupied'; }).length;
       var occupancyRate = totalRooms > 0 ? pct(occupiedRooms, totalRooms) : 0;
 
-      var revenue = invoices
-        .filter(function (i) { return i.status === 'paid' || i.status === 'closed'; })
-        .reduce(function (sum, i) { return sum + (Number(i.total_amount) || 0); }, 0);
+      if (!receipts || receipts.scope !== 'all_time' || typeof receipts.complete !== 'boolean' ||
+          !Number.isFinite(Number(receipts.verified_total)) || !receipts.breakdown) {
+        throw new Error('Không thể xác minh tổng tiền thu.');
+      }
+      if (revenueWarning) {
+        revenueWarning.hidden = receipts.complete;
+        revenueWarning.textContent = receipts.reconciliation_bookings_count +
+          ' lượt đã trả phòng cần đối soát chứng từ. Tổng đã xác minh chưa đầy đủ; chưa gồm các lượt này.';
+      }
 
       if (kpiOccupancy)    kpiOccupancy.textContent    = occupancyRate.toFixed(1) + '%';
-      if (kpiRevenue)      kpiRevenue.textContent      = formatVND(revenue);
+      if (kpiRevenue)      kpiRevenue.textContent      = formatVND(receipts.verified_total);
       if (kpiBookings)     kpiBookings.textContent     = String(bookings.length);
-      if (kpiServices)     kpiServices.textContent     = String(orders.length);
+      if (kpiServices && canReadServiceOrders) kpiServices.textContent = String(orders.length);
 
       if (kpiOccupancySub) kpiOccupancySub.textContent = occupiedRooms + ' / ' + totalRooms + ' phòng đang có khách';
-      if (kpiRevenueSub)   kpiRevenueSub.textContent   = invoices.filter(function (i) { return i.status === 'paid'; }).length + ' hóa đơn đã thu';
+      if (kpiRevenueSub) kpiRevenueSub.textContent = receipts.verified_bookings_count + ' lượt · Gồm cọc và dịch vụ';
+      if (revenueStatus) revenueStatus.textContent = receipts.complete ? 'Tổng đã xác minh đầy đủ' : 'Tổng đã xác minh chưa đầy đủ';
+      if (revenueDeposit) revenueDeposit.textContent = formatVND(receipts.breakdown.deposit);
+      if (revenueInvoices) revenueInvoices.textContent = formatVND(receipts.breakdown.invoice_payments);
+      if (revenueServices) revenueServices.textContent = formatVND(receipts.breakdown.separate_service_payments);
+      if (revenueDetails) revenueDetails.hidden = false;
       if (kpiBookingsSub)  kpiBookingsSub.textContent  = 'Tổng đơn trong hệ thống';
-      if (kpiServicesSub)  kpiServicesSub.textContent  = orders.filter(function (o) { return o.status === 'pending'; }).length + ' đơn chờ tiếp nhận';
+      if (kpiServicesSub && canReadServiceOrders) {
+        kpiServicesSub.textContent = orders.filter(function (o) { return o.status === 'pending'; }).length + ' đơn chờ tiếp nhận';
+      }
 
       /* ── Chart 1: Booking Status ── */
       var bkStatuses = ['confirmed', 'checked_in', 'checked_out', 'cancelled', 'pending'];
@@ -283,10 +297,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
       /* ── Chart 2: Room Status Donut ── */
       var rmSegments = [
-        { label: 'Phòng trống',  value: rooms.filter(function (r) { return r.status === 'available'; }).length,    color: '#059669' },
-        { label: 'Đang có khách', value: rooms.filter(function (r) { return r.status === 'occupied'; }).length,     color: '#2563eb' },
-        { label: 'Cần dọn',      value: rooms.filter(function (r) { return r.status === 'dirty'; }).length,         color: '#d97706' },
-        { label: 'Bảo trì',      value: rooms.filter(function (r) { return r.status === 'maintenance'; }).length,   color: '#dc2626' }
+        { label: 'Phòng trống',  value: rooms.filter(function (r) { return r.status === 'available'; }).length,    color: '#1E6B43' },
+        { label: 'Đang có khách', value: rooms.filter(function (r) { return r.status === 'occupied'; }).length,     color: '#214235' },
+        { label: 'Cần dọn',      value: rooms.filter(function (r) { return r.status === 'dirty'; }).length,         color: '#B46927' },
+        { label: 'Bảo trì',      value: rooms.filter(function (r) { return r.status === 'maintenance'; }).length,   color: '#B42318' }
       ].filter(function (s) { return s.value > 0; });
       renderDonutChart(roomStatusChart, rmSegments);
 
@@ -299,6 +313,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }).format(new Date());
       }
     } catch (err) {
+      if (kpiRevenue) kpiRevenue.textContent = '—';
+      if (kpiRevenueSub) kpiRevenueSub.textContent = 'Chưa xác minh được tổng tiền thu';
       if (reportErrorElem) {
         reportErrorElem.hidden = false;
         if (reportErrorMsgElem) reportErrorMsgElem.textContent = 'Lỗi: ' + (err.message || 'Không thể tải dữ liệu báo cáo.');
@@ -336,6 +352,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   /* ── Khởi động ── */
-  updateModeUI();
-  loadReportData();
+  Promise.resolve(window.staffSessionReady).finally(function () {
+    loadReportData();
+  });
 });

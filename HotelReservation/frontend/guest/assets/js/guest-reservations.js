@@ -21,22 +21,19 @@
   function remember(bookings, owner) {
     if (session.owner() !== owner) throw new Error("Tài khoản đã thay đổi. Vui lòng đăng nhập lại.");
     const ids = bookings.map(booking => idOf(booking?.id));
-    if (!ids.length || ids.some(id => id === null) || new Set(ids).size !== ids.length) throw new Error("API chưa trả mã booking hợp lệ. Vui lòng liên hệ khách sạn trước khi đặt lại.");
+    if (!ids.length || ids.some(id => id === null) || new Set(ids).size !== ids.length) throw new Error("Khách sạn chưa trả mã booking hợp lệ. Vui lòng liên hệ khách sạn trước khi đặt lại.");
     const groups = receipts();
     groups.push(ids);
     window.sessionStorage.setItem(key, JSON.stringify({ owner, groups }));
     return ids;
   }
-  function assertKnown(ids) {
-    const known = new Set(receipts().flat());
-    if (!ids.every(id => known.has(id))) throw new Error("Booking này không nằm trong các lượt đặt của phiên đăng nhập hiện tại. Vui lòng mở từ Booking của tôi.");
-  }
   function selection(params) {
     const roomIds = readIds(params.get("roomIds"));
     const checkIn = params.get("checkIn") || "", checkOut = params.get("checkOut") || "";
-    const errors = window.RoomSearchValidation.validate({ checkIn, checkOut, guests: "1", roomType: "" });
+    const guests = params.get("guests") || "1";
+    const errors = window.RoomSearchValidation.validate({ checkIn, checkOut, guests, roomType: "" });
     if (Object.keys(errors).length) throw new Error(Object.values(errors).join(" "));
-    return { room_ids: roomIds, check_in_date: checkIn, check_out_date: checkOut };
+    return { room_ids: roomIds, check_in_date: checkIn, check_out_date: checkOut, guests: Number(guests) };
   }
   async function selectedRooms(payload) {
     const data = await api.request("/rooms/available?" + new URLSearchParams({ check_in_date: payload.check_in_date, check_out_date: payload.check_out_date }));
@@ -66,21 +63,36 @@
     }
   }
   async function load(ids) {
-    assertKnown(ids);
     const owner = session.owner();
+    if (!owner) throw new Error("Vui lòng đăng nhập để xem booking.");
     const bookings = await Promise.all(ids.map(id => api.request("/bookings/" + id)));
     if (owner !== session.owner()) throw new Error("Tài khoản đã thay đổi. Vui lòng đăng nhập lại.");
     for (let index = 0; index < ids.length; index++) {
-      if (Number(bookings[index].id) !== ids[index] || (bookings[index].user_id != null && String(bookings[index].user_id) !== owner)) throw new Error("Không thể mở booking thuộc tài khoản khác.");
+      if (Number(bookings[index].id) !== ids[index] || String(bookings[index].user_id ?? "") !== owner) {
+        throw new Error("Không thể mở booking thuộc tài khoản khác.");
+      }
     }
     return bookings;
   }
   async function list() {
-    const ids = [...new Set(receipts().flat())];
-    return ids.length ? load(ids) : [];
+    const owner = session.owner();
+    if (!owner) return [];
+    const bookings = await api.request("/bookings");
+    if (!Array.isArray(bookings)) throw new Error("Khách sạn chưa trả danh sách booking hợp lệ.");
+    if (owner !== session.owner()) throw new Error("Tài khoản đã thay đổi. Vui lòng đăng nhập lại.");
+    for (const booking of bookings) {
+      if (booking.user_id != null && String(booking.user_id) !== owner) {
+        throw new Error("Không thể mở booking thuộc tài khoản khác.");
+      }
+    }
+    return bookings;
   }
   async function invoice(booking) {
-    assertKnown([Number(booking.id)]);
+    const owner = session.owner();
+    if (!owner) throw new Error("Vui lòng đăng nhập để xem hóa đơn.");
+    if (booking?.user_id != null && String(booking.user_id) !== owner) {
+      throw new Error("Không thể mở booking thuộc tài khoản khác.");
+    }
     let invoiceId = booking.invoice?.id || booking.invoice_id;
     if (!invoiceId && booking.booking_code) {
       let matches;
@@ -100,13 +112,21 @@
     return { booking, invoice: null, invoice_items: preview.invoice_items || [], charges: preview.charges, detailAvailable: Array.isArray(preview.invoice_items), orders: preview.unpaid_service_orders || [] };
   }
   async function orders(booking) {
-    assertKnown([Number(booking.id)]);
+    const owner = session.owner();
+    if (!owner) throw new Error("Vui lòng đăng nhập để xem dịch vụ.");
+    if (booking?.user_id != null && String(booking.user_id) !== owner) {
+      throw new Error("Không thể mở booking thuộc tài khoản khác.");
+    }
     // GET /service-orders is staff-only; the Guest-readable preview includes room charges.
     const preview = await api.request("/bookings/" + booking.id + "/invoice/preview");
     return preview.unpaid_service_orders || [];
   }
   async function order(booking, allocation, items, notes) {
-    assertKnown([Number(booking.id)]);
+    const owner = session.owner();
+    if (!owner) throw new Error("Vui lòng đăng nhập để gọi dịch vụ.");
+    if (booking?.user_id != null && String(booking.user_id) !== owner) {
+      throw new Error("Không thể mở booking thuộc tài khoản khác.");
+    }
     if (booking.status !== "checked_in" || !api.allocations(booking).some(room => String(room.room_id) === String(allocation.room_id) && String(room.id) === String(allocation.id))) throw new Error("Vui lòng chọn phòng đang lưu trú trong booking này.");
     return api.request("/service-orders", { method: "POST", body: {
       booking_id: Number(booking.id), room_id: Number(allocation.room_id),

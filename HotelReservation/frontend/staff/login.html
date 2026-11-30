@@ -1,22 +1,30 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Đăng nhập Staff</title>
+  <meta name="theme-color" content="#214235">
+  <title>Đăng nhập nhân viên | Copy Paste Hotel</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js" defer></script>
   <script src="js/auth.js" defer></script>
 </head>
-<body>
-  <main style="max-width: 420px; margin: 60px auto; padding: 20px">
-    <h1>Đăng nhập Staff</h1>
-    <form id="staff-login" style="display: grid; gap: 12px">
-      <label for="email">Email nhân viên</label>
-      <input id="email" type="email" autocomplete="username" required>
-      <label for="password">Mật khẩu</label>
-      <input id="password" type="password" autocomplete="current-password" required>
-      <button type="submit" class="button button-primary">Đăng nhập</button>
-      <p id="login-error" role="alert"></p>
+<body style="min-height: 100vh; display: grid; place-items: center; padding: 24px;">
+  <main style="width: min(100%, 420px); background: var(--color-surface); border: var(--border); border-top: 4px solid var(--color-ink); border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); padding: 32px;">
+    <p style="margin: 0 0 6px; color: var(--color-accent-text); font-size: 13px; font-weight: 600;">Copy Paste Hotel</p>
+    <h1 style="margin: 0 0 8px; font-size: 24px;">Đăng nhập nhân viên</h1>
+    <p style="margin: 0 0 24px; color: var(--text-secondary); font-size: 14px;">Truy cập cổng vận hành lễ tân, thu ngân, buồng phòng và dịch vụ.</p>
+    <form id="staff-login" style="display: grid; gap: 16px;">
+      <div style="display: grid; gap: 6px;">
+        <label for="email" style="font-size: 13px; font-weight: 600; color: var(--text-secondary);">Email nhân viên</label>
+        <input id="email" type="email" autocomplete="username" required style="min-height: 44px; padding: 8px 12px; border: var(--border-strong); border-radius: var(--radius-sm); background: var(--color-surface);">
+      </div>
+      <div style="display: grid; gap: 6px;">
+        <label for="password" style="font-size: 13px; font-weight: 600; color: var(--text-secondary);">Mật khẩu</label>
+        <input id="password" type="password" autocomplete="current-password" required style="min-height: 44px; padding: 8px 12px; border: var(--border-strong); border-radius: var(--radius-sm); background: var(--color-surface);">
+      </div>
+      <button type="submit" class="button button-primary" style="min-height: 44px; margin-top: 4px;">Đăng nhập</button>
+      <p id="login-error" role="alert" style="margin: 0; color: var(--color-destructive); font-size: 13px;"></p>
     </form>
   </main>
 </body>

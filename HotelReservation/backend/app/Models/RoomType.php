@@ -34,6 +34,14 @@ class RoomType extends Model
         return $this->hasMany(Room::class, 'room_type_id');
     }
 
+    public function images(): HasMany
+    {
+        return $this->hasMany(RoomTypeImage::class, 'room_type_id')
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
     public function rates(): HasMany
     {
         return $this->hasMany(RoomRate::class, 'room_type_id');

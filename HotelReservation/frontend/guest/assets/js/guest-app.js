@@ -42,17 +42,55 @@
   const dateLabel = value => api.date(value).split("-").reverse().join("/");
   const bookingIds = () => reservations.readIds(params.get("ids") || params.get("id") || params.get("reference"));
   const groupFor = id => reservations.receipts().find(group => group.includes(Number(id))) || [Number(id)];
+  function depositInfo(bookingsList) {
+    const list = Array.isArray(bookingsList) ? bookingsList : [bookingsList];
+    const allCancelled = list.length > 0 && list.every(b => b.status === "cancelled");
+    const activeList = list.filter(b => b.status !== "cancelled");
+    const scope = allCancelled ? list : activeList;
+    const hasAllRequired = scope.every(b => b.deposit_amount != null && Number.isFinite(Number(b.deposit_amount)));
+    const required = hasAllRequired ? scope.reduce((s, b) => s + Number(b.deposit_amount), 0) : null;
+    const paid = scope.reduce((s, b) => s + (b.deposit_received_at ? (Number(b.deposit_paid_amount) || 0) : 0), 0);
+    const remaining = allCancelled ? 0 : (required == null ? null : Math.max(0, Math.round((required - paid) * 100) / 100));
+
+    const guideBookings = list.filter(b => {
+      if (!["pending", "confirmed"].includes(b.status)) return false;
+      const req = Number(b.deposit_amount) || 0;
+      const p = b.deposit_received_at ? (Number(b.deposit_paid_amount) || 0) : 0;
+      return req > 0.005 && req - p > 0.005;
+    });
+    const guideAmount = Math.round(guideBookings.reduce((s, b) => {
+      const req = Number(b.deposit_amount) || 0;
+      const p = b.deposit_received_at ? (Number(b.deposit_paid_amount) || 0) : 0;
+      return s + Math.max(0, req - p);
+    }, 0) * 100) / 100;
+    const guideCodes = guideBookings.map(b => b.booking_code).filter(Boolean).join(", ");
+    const canShowGuide = guideBookings.length > 0 && guideAmount > 0.005;
+
+    let statusText = "Chưa có xác nhận từ khách sạn";
+    if (allCancelled) {
+      statusText = "Booking đã hủy — không yêu cầu nộp thêm cọc";
+    } else if (required != null) {
+      if (required <= 0.005) statusText = "Không yêu cầu cọc";
+      else if (remaining <= 0.005) statusText = "Đã nhận đủ cọc";
+      else if (paid > 0.005) statusText = "Đã nhận một phần cọc — còn thiếu " + api.money(remaining);
+      else statusText = "Đã ghi nhận đặt phòng — chưa xác nhận nhận cọc";
+    }
+    return { required, paid, remaining, statusText, canShowGuide, guideAmount, guideCodes };
+  }
+
   function staySummary(booking, parent = main) {
     const node = card("Thông tin booking", parent), rooms = api.allocations(booking);
+    const dep = depositInfo(booking);
     facts([
       ["Mã booking", booking.booking_code], ["Trạng thái", api.bookingLabels[booking.status] || booking.status],
       ["Nhận phòng", dateLabel(booking.check_in_date)], ["Trả phòng", dateLabel(booking.check_out_date)],
       ["Phòng đã chọn", rooms.map(item => item.room?.room_number || item.room_id).join(", ")],
-      ["Tổng tiền phòng", api.money(booking.total_room_amount)], ["Cọc yêu cầu", api.money(booking.deposit_amount)],
-      ["Cọc đã nhận", api.money(booking.deposit_paid_amount)],
-      ["Tình trạng cọc", api.depositLabels[String(booking.deposit_status || "").toLowerCase()] || "Chưa có xác nhận từ khách sạn"],
+      ["Tổng tiền phòng", api.money(booking.total_room_amount)], ["Cọc yêu cầu", api.money(dep.required)],
+      ["Cọc đã nhận", api.money(dep.paid)],
+      ["Cọc còn thiếu", api.money(dep.remaining)],
+      ["Tình trạng cọc", dep.statusText],
     ], node);
-    table(["Phòng", "Loại phòng", "Tiền phòng"], rooms.map(item => [item.room?.room_number || item.room_id, item.room?.room_type, api.money(item.total_room_amount)]), node);
+    table(["Phòng", "Loại phòng", "Tiền phòng"], rooms.map(item => [item.room?.room_number || item.room_id, api.roomType ? api.roomType(item.room) : item.room?.room_type, api.money(item.total_room_amount)]), node);
     return node;
   }
 
@@ -62,6 +100,8 @@
     const start = field(form, "Ngày nhận phòng", "checkIn", "date", params.get("checkIn") || "");
     const end = field(form, "Ngày trả phòng", "checkOut", "date", params.get("checkOut") || "");
     start.required = end.required = true; start.min = window.RoomSearchValidation.dateKey(new Date());
+    const guestsInput = field(form, "Số khách", "guests", "number", params.get("guests") || "1");
+    guestsInput.min = "1"; guestsInput.required = true;
     const type = field(form, "Loại phòng", "roomType", "select"); option(type, "Tất cả", "");
     const sort = field(form, "Sắp xếp giá", "sort", "select"); option(sort, "Mặc định", ""); option(sort, "Tăng dần", "asc"); option(sort, "Giảm dần", "desc");
     const submit = make("button", "Tìm phòng", "button button-primary"); submit.type = "submit"; form.append(submit); panel.append(form);
@@ -69,44 +109,118 @@
     const selection = card("Phòng đã chọn"); selection.classList.add("guest-selection");
     const selectedText = make("p"), proceed = button("Tiếp tục đặt phòng", () => {}); selection.append(selectedText, proceed);
     let inventory = [], selected = new Set(), applied = null, requestVersion = 0;
-    function sync() { selectedText.textContent = selected.size ? inventory.filter(room => selected.has(room.id)).map(room => "Phòng " + room.room_number).join(", ") : "Chưa chọn phòng."; proceed.disabled = !selected.size || !applied; }
+    let pendingRoomType = params.get("roomType") || "";
+    const roomTypeOf = room => api.roomType ? api.roomType(room) : room.room_type;
+    const roomCapacity = room => {
+      const detail = room.room_type_detail || (typeof room.room_type === "object" ? room.room_type : null);
+      return Math.max(1, Number(detail?.max_guests ?? detail?.max_capacity ?? 2) || 2);
+    };
+    const matchOptionValue = (options, desired) => {
+      const norm = String(desired || "").trim().toLowerCase();
+      if (!norm) return "";
+      const hit = [...options].find(item => String(item.value).trim().toLowerCase() === norm);
+      return hit ? hit.value : "";
+    };
+    const ensureAndSelectRoomType = desired => {
+      const trimmed = String(desired || "").trim();
+      if (!trimmed) { type.value = ""; return; }
+      const matched = matchOptionValue(type.options, trimmed);
+      if (matched) { type.value = matched; return; }
+      option(type, trimmed, trimmed);
+      type.value = trimmed;
+    };
+    const detailQueryFor = roomId => {
+      const q = { id: roomId };
+      if (start.value) q.checkIn = start.value;
+      if (end.value) q.checkOut = end.value;
+      if (guestsInput.value) q.guests = String(Number(guestsInput.value) || 1);
+      const activeType = type.value || pendingRoomType;
+      if (activeType) q.roomType = activeType;
+      return q;
+    };
+    function sync() {
+      const chosen = inventory.filter(room => selected.has(room.id));
+      const totalCap = chosen.reduce((sum, room) => sum + roomCapacity(room), 0);
+      const neededGuests = Math.max(1, Number(applied?.guests || guestsInput.value || 1) || 1);
+      const enoughCapacity = totalCap >= neededGuests;
+      if (!selected.size) {
+        selectedText.textContent = "Chưa chọn phòng.";
+      } else if (!enoughCapacity) {
+        selectedText.textContent = chosen.map(room => "Phòng " + room.room_number).join(", ") +
+          ` (Sức chứa ${totalCap}/${neededGuests} khách — chưa đủ chỗ, vui lòng chọn thêm phòng).`;
+      } else {
+        selectedText.textContent = chosen.map(room => "Phòng " + room.room_number).join(", ") +
+          ` (Đáp ứng ${totalCap}/${neededGuests} khách)`;
+      }
+      proceed.disabled = !selected.size || !applied || !enoughCapacity;
+    }
     function invalidate() { requestVersion++; applied = null; selected.clear(); results.replaceChildren(); sync(); message("Tiêu chí đã thay đổi. Vui lòng tìm lại phòng."); }
     start.addEventListener("input", () => { end.min = start.value; invalidate(); }); end.addEventListener("input", invalidate);
+    guestsInput.addEventListener("input", invalidate);
     function render() {
       results.replaceChildren();
-      let filtered = inventory.filter(room => !type.value || room.room_type === type.value);
+      let filtered = inventory.filter(room => !type.value || String(roomTypeOf(room) || "").trim().toLowerCase() === String(type.value).trim().toLowerCase());
       if (sort.value) filtered = [...filtered].sort((a, b) => (Number(a.price_per_night) - Number(b.price_per_night)) * (sort.value === "asc" ? 1 : -1));
       for (const room of filtered) {
+        const detail = room.room_type_detail || (typeof room.room_type === "object" ? room.room_type : null);
+        const images = Array.isArray(detail?.images) ? detail.images : [];
+        const primaryImg = images.find(img => img.is_primary) || images[0] || null;
         const node = card("Phòng " + room.room_number, results);
-        node.append(make("p", room.room_type), make("p", api.money(room.price_per_night) + " / đêm (giá cơ bản)"));
+        if (primaryImg && primaryImg.url) {
+          const photo = make("img", "", "guest-room-photo");
+          photo.src = primaryImg.url;
+          photo.alt = primaryImg.alt_text || ("Phòng " + room.room_number);
+          photo.loading = "lazy";
+          node.prepend(photo);
+        }
+        const maxGuests = detail ? (detail.max_guests ?? detail.max_capacity) : null;
+        const metaParts = [roomTypeOf(room), room.floor != null ? "Tầng " + room.floor : "", maxGuests ? maxGuests + " khách" : "", detail?.area_sqm ? detail.area_sqm + " m²" : ""].filter(Boolean);
+        node.append(make("p", metaParts.join(" · "), "guest-room-meta"));
+        if (detail?.description) node.append(make("p", detail.description));
+        node.append(make("p", api.money(room.price_per_night) + " / đêm (giá cơ bản)"));
         if (applied) {
           const label = make("label", "", "guest-choice"), check = make("input"); check.type = "checkbox"; check.checked = selected.has(room.id);
           check.addEventListener("change", () => { check.checked ? selected.add(room.id) : selected.delete(room.id); sync(); });
           label.append(check, make("span", "Chọn phòng " + room.room_number)); node.append(label);
         } else node.append(make("p", "Chọn ngày để kiểm tra phòng trống."));
+        node.append(link("Xem chi tiết", url("room-detail", detailQueryFor(room.id)), "text-link"));
       }
       message(filtered.length ? `${filtered.length} phòng${applied ? " còn trống trong thời gian đã chọn" : " trong danh mục"}.` : "Không có phòng phù hợp."); sync();
     }
     async function search() {
-      const invalid = window.RoomSearchValidation.validate({ checkIn: start.value, checkOut: end.value, guests: "1", roomType: "" });
+      const invalid = window.RoomSearchValidation.validate({ checkIn: start.value, checkOut: end.value, guests: guestsInput.value, roomType: "" });
       if (Object.keys(invalid).length) throw new Error(Object.values(invalid).join(" "));
-      const version = ++requestVersion, criteria = { checkIn: start.value, checkOut: end.value };
+      const version = ++requestVersion;
+      const desiredType = type.value || pendingRoomType;
+      const criteria = { checkIn: start.value, checkOut: end.value, guests: String(Number(guestsInput.value)) };
       selected.clear(); applied = null; results.replaceChildren(); sync(); message("Đang tìm phòng trống…");
       const found = await api.request("/rooms/available?" + new URLSearchParams({ check_in_date: criteria.checkIn, check_out_date: criteria.checkOut }));
       if (version !== requestVersion) return;
-      inventory = found.rooms; applied = criteria;
-      const types = [...new Set(inventory.map(room => room.room_type))]; const previous = type.value;
-      type.replaceChildren(); option(type, "Tất cả", ""); types.forEach(name => option(type, name, name)); type.value = types.includes(previous) ? previous : "";
+      inventory = found.rooms;
+      const types = [...new Set(inventory.map(room => roomTypeOf(room)).filter(Boolean))];
+      type.replaceChildren(); option(type, "Tất cả", ""); types.forEach(name => option(type, name, name));
+      ensureAndSelectRoomType(desiredType);
+      pendingRoomType = "";
+      if (type.value) criteria.roomType = type.value;
+      applied = criteria;
       history.replaceState(null, "", url("rooms", criteria)); render();
     }
     form.addEventListener("submit", event => { event.preventDefault(); busy(submit, search); });
-    type.addEventListener("change", render); sort.addEventListener("change", render);
+    type.addEventListener("change", () => {
+      if (applied) {
+        if (type.value) applied.roomType = type.value; else delete applied.roomType;
+        history.replaceState(null, "", url("rooms", applied));
+      }
+      render();
+    });
+    sort.addEventListener("change", render);
     proceed.addEventListener("click", () => { if (selected.size && applied) location.assign(url("booking", { ...applied, roomIds: [...selected].join(",") })); });
     if (start.value || end.value) await search();
     else {
-      inventory = await api.request("/rooms");
-      [...new Set(inventory.map(room => room.room_type))].forEach(name => option(type, name, name));
-      const requestedType = params.get("roomType"); if ([...type.options].some(item => item.value === requestedType)) type.value = requestedType;
+      inventory = (await api.request("/rooms")).filter(room => room.is_active !== false);
+      [...new Set(inventory.map(room => roomTypeOf(room)).filter(Boolean))].forEach(name => option(type, name, name));
+      ensureAndSelectRoomType(pendingRoomType);
+      pendingRoomType = "";
       render();
     }
   }
@@ -115,11 +229,18 @@
     heading.textContent = "Xác nhận đặt phòng";
     const payload = reservations.selection(params);
     const rooms = await reservations.selectedRooms(payload);
+    const totalCapacity = rooms.reduce((sum, room) => {
+      const detail = room.room_type_detail || (typeof room.room_type === "object" ? room.room_type : null);
+      return sum + Math.max(1, Number(detail?.max_guests ?? detail?.max_capacity ?? 2) || 2);
+    }, 0);
+    if (totalCapacity < payload.guests) {
+      throw new Error(`Số khách (${payload.guests}) vượt quá tổng sức chứa của các phòng đã chọn (${totalCapacity} khách). Vui lòng chọn thêm phòng.`);
+    }
     const nights = Math.round((Date.parse(payload.check_out_date) - Date.parse(payload.check_in_date)) / 86400000);
     const estimate = rooms.reduce((total, room) => total + Number(room.price_per_night) * nights, 0);
     const summary = card("Các phòng đã chọn");
-    table(["Phòng", "Loại phòng", "Giá cơ bản / đêm"], rooms.map(room => [room.room_number, room.room_type, api.money(room.price_per_night)]), summary);
-    facts([["Nhận phòng", dateLabel(payload.check_in_date)], ["Trả phòng", dateLabel(payload.check_out_date)], ["Số đêm", nights], ["Tạm tính theo giá cơ bản", api.money(estimate)]], summary);
+    table(["Phòng", "Loại phòng", "Giá cơ bản / đêm"], rooms.map(room => [room.room_number, api.roomType ? api.roomType(room) : room.room_type, api.money(room.price_per_night)]), summary);
+    facts([["Nhận phòng", dateLabel(payload.check_in_date)], ["Trả phòng", dateLabel(payload.check_out_date)], ["Số đêm", nights], ["Số khách", payload.guests], ["Tạm tính theo giá cơ bản", api.money(estimate)]], summary);
     summary.append(make("p", "Giá cơ bản chưa gồm phụ thu cuối tuần. Tổng tiền chính thức và cọc yêu cầu được máy chủ trả về sau khi đặt phòng.", "guest-note"));
     const contact = card("Thông tin liên hệ"), form = make("form", "", "guest-form"), guest = session.load().guest;
     const name = field(form, "Họ và tên", "guest_name", "text", guest.fullName); name.required = true; name.minLength = 2; name.maxLength = 255;
@@ -131,14 +252,16 @@
       submit.dataset.completed = "true";
       location.assign(url("invoice", { ids: result.ids.join(",") }));
     }); });
-    main.append(link("Chọn lại phòng", url("rooms", { checkIn: payload.check_in_date, checkOut: payload.check_out_date })));
+    const reselectQuery = { checkIn: payload.check_in_date, checkOut: payload.check_out_date, guests: String(payload.guests) };
+    if (params.get("roomType")) reselectQuery.roomType = params.get("roomType");
+    main.append(link("Chọn lại phòng", url("rooms", reselectQuery)));
     message("");
   }
 
   async function bookingsPage() {
     heading.textContent = "Booking của tôi";
     const bookings = await reservations.list();
-    main.append(make("p", "Danh sách các booking bạn đã tạo trong phiên đăng nhập này. Thông tin và số tiền được tải lại từ khách sạn.", "guest-note"));
+    main.append(make("p", "Danh sách các booking thuộc tài khoản của bạn. Thông tin và số tiền được tải trực tiếp từ khách sạn. Nếu cần hủy hoặc thay đổi đặt phòng, vui lòng liên hệ lễ tân để được hỗ trợ.", "guest-note"));
     const toolbar = make("div", "", "guest-toolbar"), label = make("label", "Trạng thái booking"); label.htmlFor = "booking-filter";
     const filter = make("select"); filter.id = "booking-filter"; option(filter, "Tất cả", ""); Object.entries(api.bookingLabels).forEach(([value, text]) => option(filter, text, value)); toolbar.append(label, filter, link("Đặt thêm phòng", url("rooms"))); main.append(toolbar);
     const list = make("div"); main.append(list);
@@ -159,14 +282,27 @@
     heading.textContent = "Hóa đơn lưu trú";
     const ids = bookingIds(), bookings = await reservations.load(ids);
     const totalOf = key => bookings.every(booking => booking[key] != null && Number.isFinite(Number(booking[key]))) ? bookings.reduce((total, booking) => total + Number(booking[key]), 0) : null;
+    const dep = depositInfo(bookings);
     const overview = card("Các phòng trong lượt đặt");
     facts([
       ["Mã booking", bookings.map(booking => booking.booking_code).join(", ")],
       ["Phòng đã chọn", bookings.flatMap(booking => api.allocations(booking).map(room => room.room?.room_number || room.room_id)).join(", ")],
       ["Tổng tiền phòng", api.money(totalOf("total_room_amount"))],
-      ["Tổng cọc yêu cầu", api.money(totalOf("deposit_amount"))],
-      ["Tổng cọc đã nhận", api.money(totalOf("deposit_paid_amount"))],
+      ["Tổng cọc yêu cầu", api.money(dep.required)],
+      ["Tổng cọc đã nhận", api.money(dep.paid)],
+      ["Cọc còn thiếu", api.money(dep.remaining)],
+      ["Trạng thái cọc", dep.statusText],
     ], overview);
+    if (dep.canShowGuide) {
+      const guide = card("Hướng dẫn nộp cọc (Thông tin phục vụ demo)");
+      facts([
+        ["Số tiền cọc còn phải nộp", api.money(dep.guideAmount)],
+        ["Phương thức nộp cọc", "Chuyển khoản ngân hàng hoặc nộp trực tiếp tại quầy lễ tân"],
+        ["Tài khoản nhận mẫu", "Vietcombank — 0123456789 — COPY PASTE HOTEL"],
+        ["Nội dung chuyển khoản", dep.guideCodes],
+      ], guide);
+      guide.append(make("p", "Thông tin chuyển khoản mẫu chỉ phục vụ demo, không chuyển tiền thật. Lễ tân sẽ đối chiếu tiền thực nhận và xác nhận thu cọc trước khi check-in. Nếu cần hủy đơn, vui lòng liên hệ lễ tân khách sạn.", "guest-note"));
+    }
     bookings.forEach(booking => staySummary(booking));
     const results = await Promise.allSettled(bookings.map(booking => reservations.invoice(booking)));
     let complete = true, total = 0;
@@ -188,18 +324,28 @@
       facts([
         ["Tiền phòng", api.money(charges.room_charges)], ["Tiền dịch vụ", api.money(charges.service_charges)],
         ["Phụ thu trả muộn", api.money(charges.late_checkout_fee)], ["Phụ thu khác", api.money(charges.other_surcharges)],
-        ["Tiền cọc API khấu trừ", api.money(charges.deposit_deducted)], ["Thuế", api.money(charges.tax_amount)],
-        ["Tổng hóa đơn sau khấu trừ cọc", api.money(charges.total_amount)],
+        ["Thuế", api.money(charges.tax_amount)],
+        ["Tổng chi phí gồm thuế (trước cọc)", api.money(Number(charges.total_amount) + Number(charges.deposit_deducted || 0))],
+        [data.invoice ? "Cọc đã khấu trừ (theo hóa đơn)" : "Cọc dự kiến khấu trừ", api.money(charges.deposit_deducted)],
+        ["Phải thanh toán sau cọc", api.money(charges.total_amount)],
       ], parent);
-      if (data.invoice && Array.isArray(data.invoice.payments)) {
-        const paid = data.invoice.payments.filter(payment => payment.status === "success").reduce((sum, payment) => sum + Number(payment.amount), 0);
-        facts([["Đã thanh toán hóa đơn", api.money(paid)], ["Còn phải thanh toán", api.money(Math.max(0, Number(charges.total_amount) - paid))]], parent);
-        table(["Thời gian", "Phương thức", "Trạng thái", "Số tiền"], data.invoice.payments.map(payment => [dateLabel(payment.created_at), payment.payment_method, payment.status, api.money(payment.amount)]), parent);
+      if (data.invoice) {
+        const payments = Array.isArray(data.invoice.payments) ? data.invoice.payments : [];
+        const paid = payments.filter(payment => payment.status === "success").reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+        facts([
+          ["Đã thanh toán phần sau cọc", api.money(paid)],
+          ["Còn phải thu", api.money(Math.max(0, Number(charges.total_amount) - paid))],
+          ["Tổng đã thu gồm cọc (theo hóa đơn)", api.money(Number(charges.deposit_deducted || 0) + paid)],
+        ], parent);
+        table(["Thời gian", "Phương thức", "Trạng thái", "Số tiền (phần sau cọc)"], payments.map(payment => [dateLabel(payment.created_at), payment.payment_method, payment.status, api.money(payment.amount)]), parent);
+      } else {
+        facts([["Cọc đã nhận (được xác nhận)", api.money(data.booking.deposit_received_at ? Number(data.booking.deposit_paid_amount) || 0 : 0)]], parent);
+        parent.append(make("p", "Bảng kê dự kiến, chưa có hóa đơn và chứng từ thanh toán phần sau cọc.", "guest-note"));
       }
       if (charges.total_amount == null || !Number.isFinite(Number(charges.total_amount))) complete = false;
       else total += Number(charges.total_amount);
     });
-    const summary = card("Tổng các hóa đơn trong lượt đặt"); summary.append(make("p", complete ? api.money(total) : "Chưa tải đủ các hóa đơn để tính tổng.", "guest-amount"));
+    const summary = card("Tổng phải thanh toán sau cọc trong lượt đặt (gồm bảng kê tạm tính)"); summary.append(make("p", complete ? api.money(total) : "Chưa tải đủ các hóa đơn để tính tổng.", "guest-amount"));
     message("Tổng tiền và khoản khấu trừ lấy từ khách sạn. Bảng kê tạm tính không phải xác nhận đã nhận cọc.");
     const actions = make("div", "", "guest-actions"); actions.append(link("Booking của tôi", url("my-bookings")));
     if (bookings.some(booking => booking.status === "checked_in")) actions.append(link("Gọi dịch vụ", url("services", { ids: ids.join(",") })));
@@ -212,7 +358,9 @@
     const eligible = historyOnly ? bookings : bookings.filter(booking => booking.status === "checked_in");
     if (!eligible.length) { message(historyOnly ? "Bạn chưa có booking." : "Bạn cần có booking đang lưu trú để gọi dịch vụ."); main.append(link("Booking của tôi", url("my-bookings"))); return; }
     const picker = card("Chọn booking và phòng"), controls = make("div", "", "guest-form"), bookingSelect = field(controls, "Booking", "booking", "select");
-    const groups = reservations.receipts().map(ids => eligible.filter(booking => ids.includes(Number(booking.id)))).filter(group => group.length);
+    const receiptGroups = reservations.receipts().map(ids => eligible.filter(booking => ids.includes(Number(booking.id)))).filter(group => group.length);
+    const groupedIds = new Set(receiptGroups.flat().map(booking => Number(booking.id)));
+    const groups = [...receiptGroups, ...eligible.filter(booking => !groupedIds.has(Number(booking.id))).map(booking => [booking])];
     groups.forEach(group => option(bookingSelect, group.map(booking => booking.booking_code).join(", "), group.map(booking => booking.id).join(",")));
     const requested = params.get("ids") || params.get("id");
     if ([...bookingSelect.options].some(item => item.value === requested)) bookingSelect.value = requested;
@@ -279,19 +427,119 @@
     main.append(link("Booking của tôi", url("my-bookings")));
     message("");
   }
+  const amenityLabels = {
+    wifi: "Wi-Fi", ac: "Điều hòa", tv: "TV", smart_tv: "Smart TV", desk: "Bàn làm việc",
+    hot_water: "Nước nóng", refrigerator: "Tủ lạnh", balcony: "Ban công", sea_view_balcony: "Ban công hướng biển",
+    bathtub: "Bồn tắm", jacuzzi: "Bồn sục Jacuzzi", minibar: "Minibar", espresso_machine: "Máy pha cà phê",
+    kitchen: "Bếp nhỏ", kitchenette: "Khu bếp nhẹ", dining_table: "Bàn ăn", safe: "Két sắt"
+  };
+
+  async function roomDetailPage() {
+    const roomTypeId = params.get("roomTypeId");
+    const id = params.get("id");
+    if (!roomTypeId && !id) { await roomsPage(); return; }
+
+    let typeName = "Phòng nghỉ", detail = null, factRows = [];
+    if (roomTypeId) {
+      detail = await api.request("/room-types/" + encodeURIComponent(roomTypeId));
+      typeName = detail.name || "Hạng phòng";
+      heading.textContent = typeName;
+      factRows = [
+        ["Hạng phòng", typeName],
+        ["Giá tham chiếu", api.money(detail.base_price) + " / đêm"],
+        ["Sức chứa tối đa", detail.max_guests ? detail.max_guests + " khách" : "Chưa có thông tin"],
+        ["Giường", detail.bed_type ? `${detail.bed_count || 1} (${detail.bed_type})` : "Chưa có thông tin"],
+        ["Diện tích", detail.area_sqm ? detail.area_sqm + " m²" : "Chưa có thông tin"],
+        ["Số phòng thuộc hạng này", detail.rooms_count != null ? detail.rooms_count + " phòng" : "Chưa có thông tin"],
+      ];
+    } else {
+      const room = await api.request("/rooms/" + encodeURIComponent(id));
+      typeName = api.roomType ? api.roomType(room) : (room.room_type || "Phòng nghỉ");
+      detail = room.room_type_detail || (typeof room.room_type === "object" ? room.room_type : null);
+      heading.textContent = "Phòng " + room.room_number + (typeName ? " — " + typeName : "");
+      factRows = [
+        ["Số phòng", room.room_number],
+        ["Hạng phòng", typeName],
+        ["Tầng", room.floor != null ? "Tầng " + room.floor : "Chưa có thông tin"],
+        ["Sức chứa tối đa", detail?.max_guests ? detail.max_guests + " khách" : (detail?.max_capacity ? detail.max_capacity + " khách" : "Chưa có thông tin")],
+        ["Giường", detail?.bed_type ? `${detail.bed_count || 1} (${detail.bed_type})` : "Chưa có thông tin"],
+        ["Diện tích", detail?.area_sqm ? detail.area_sqm + " m²" : "Chưa có thông tin"],
+        ["Giá cơ bản", api.money(room.price_per_night) + " / đêm"],
+      ];
+    }
+
+    const images = Array.isArray(detail?.images) ? detail.images : [];
+    if (images.length) {
+      const galleryCard = card("Hình ảnh hạng phòng");
+      const primary = images.find(img => img.is_primary) || images[0];
+      const mainImg = make("img", "", "guest-gallery-main");
+      mainImg.src = primary.url;
+      mainImg.alt = primary.alt_text || typeName;
+      galleryCard.append(mainImg);
+      if (images.length > 1) {
+        const thumbs = make("div", "", "guest-gallery-thumbs");
+        images.forEach(img => {
+          const btn = make("button", "", "guest-gallery-thumb" + (img.id === primary.id ? " is-active" : ""));
+          btn.type = "button";
+          const thumbImg = make("img");
+          thumbImg.src = img.url;
+          thumbImg.alt = img.alt_text || typeName;
+          btn.append(thumbImg);
+          btn.addEventListener("click", () => {
+            mainImg.src = img.url;
+            mainImg.alt = img.alt_text || typeName;
+            thumbs.querySelectorAll(".guest-gallery-thumb").forEach(el => el.classList.remove("is-active"));
+            btn.classList.add("is-active");
+          });
+          thumbs.append(btn);
+        });
+        galleryCard.append(thumbs);
+      }
+    }
+    const overview = card(roomTypeId ? "Thông tin hạng phòng" : "Thông tin chi tiết");
+    facts(factRows, overview);
+    if (detail?.description) {
+      const descCard = card("Mô tả hạng phòng");
+      descCard.append(make("p", detail.description));
+    }
+    const amenities = Array.isArray(detail?.amenities) ? detail.amenities : [];
+    if (amenities.length) {
+      const amenCard = card("Tiện nghi phòng");
+      const list = make("ul", "", "guest-amenities");
+      amenities.forEach(code => list.append(make("li", amenityLabels[code] || code)));
+      amenCard.append(list);
+    }
+    const preserved = {};
+    ["checkIn", "checkOut", "guests", "roomType"].forEach(key => {
+      const val = params.get(key);
+      if (val) preserved[key] = val;
+    });
+    const searchQuery = { ...preserved };
+    if (typeName && !searchQuery.roomType) searchQuery.roomType = typeName;
+
+    const actions = make("div", "", "guest-actions");
+    actions.append(
+      link("Tìm ngày trống để đặt", url("rooms", searchQuery), "button button-primary"),
+      link("Quay lại danh sách phòng", url("rooms", preserved))
+    );
+    main.append(actions);
+    message("");
+  }
+
   async function init() {
     if (!["rooms", "room-detail"].includes(page)) {
       if (!session.token()) { location.replace(session.authURL("login", location.href).href); return; }
       await session.refresh();
     }
-    if (["rooms", "room-detail"].includes(page)) await roomsPage();
+    if (page === "rooms") await roomsPage();
+    else if (page === "room-detail") await roomDetailPage();
     else if (page === "booking") await bookingPage();
     else if (page === "my-bookings") await bookingsPage();
     else if (["invoice", "booking-detail", "booking-payment"].includes(page)) await invoicePage();
     else if (["services", "food-menu", "food-cart"].includes(page)) await servicesPage();
     else if (page === "service-history") await servicesPage(true);
     else if (page === "profile") await profilePage();
-    else { heading.textContent = "Đánh giá lưu trú"; message("Chức năng đánh giá chưa có API hỗ trợ."); main.append(link("Booking của tôi", url("my-bookings"))); }
+    else { heading.textContent = "Đánh giá lưu trú"; message("Chức năng đánh giá hiện chưa khả dụng."); main.append(link("Booking của tôi", url("my-bookings"))); }
   }
   init().catch(report);
 })();

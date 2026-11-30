@@ -21,18 +21,11 @@ document.addEventListener("DOMContentLoaded", function () {
   var todayLabelElem = document.getElementById("today-label");
   var refreshBtn = document.getElementById("refresh-button");
 
-  // Mode badge & controls
-  var modeBadgeElem = document.getElementById("mode-badge");
-  var modeToggleBtnElem = document.getElementById("mode-toggle-btn");
-  var modeNoticeBannerElem = document.getElementById("mode-notice-banner");
-  var switchToApiBtnElem = document.getElementById("switch-to-api-btn");
-
   // Error & loading states
   var dashboardLoadingElem = document.getElementById("dashboard-loading");
   var dashboardErrorElem = document.getElementById("dashboard-error");
   var dashboardErrorMsgElem = document.getElementById("dashboard-error-msg");
   var retryDashboardBtnElem = document.getElementById("retry-dashboard-btn");
-  var enableMockBtnElem = document.getElementById("enable-mock-btn");
 
   // Stat values
   var statTotalRoomsElem = document.getElementById("stat-total-rooms");
@@ -92,64 +85,12 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 3. Quản lý Chế độ API / Mock Mode
-  function updateModeUI() {
-    if (typeof StaffAPI === 'undefined') return;
-    var info = StaffAPI.getModeInfo();
-
-    if (modeBadgeElem) {
-      modeBadgeElem.textContent = info.badgeText;
-      modeBadgeElem.className = "mode-badge " + info.badgeClass;
-    }
-
-    if (modeNoticeBannerElem) {
-      modeNoticeBannerElem.hidden = !info.isMock;
-    }
-
-    if (occupancyDataSourceElem) {
-      occupancyDataSourceElem.textContent = info.isMock
-        ? "Dữ liệu mô phỏng trong LocalStorage (Mock Mode)"
-        : "Kết nối trực tiếp máy chủ Backend Laravel";
-    }
-  }
-
-  if (modeToggleBtnElem) {
-    modeToggleBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      var newMode = StaffAPI.toggleMockMode();
-      updateModeUI();
-      loadDashboardData();
-    });
-  }
-
-  if (switchToApiBtnElem) {
-    switchToApiBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      StaffAPI.setMockMode(false);
-      updateModeUI();
-      loadDashboardData();
-    });
-  }
-
-  if (enableMockBtnElem) {
-    enableMockBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      StaffAPI.setMockMode(true);
-      updateModeUI();
-      loadDashboardData();
-    });
-  }
-
+  // 3. Thử kết nối lại khi lỗi
   if (retryDashboardBtnElem) {
     retryDashboardBtnElem.addEventListener("click", function () {
       loadDashboardData();
     });
   }
-
-  window.addEventListener('staff:mode-change', function () {
-    updateModeUI();
-    loadDashboardData();
-  });
 
   // 4. Các hàm tiện ích định dạng
   function formatVND(amount) {
@@ -158,6 +99,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function formatDateVN(dateStr) {
     if (!dateStr) return '—';
+    if (typeof StaffAPI !== 'undefined' && StaffAPI.formatDateVN) {
+      return StaffAPI.formatDateVN(dateStr);
+    }
     var parts = String(dateStr).split('T')[0].split('-');
     if (parts.length === 3) {
       return parts[2] + '/' + parts[1] + '/' + parts[0];
@@ -255,10 +199,12 @@ document.addEventListener("DOMContentLoaded", function () {
       // Render danh sách gần đây
       renderRecentBookingsTable(data.recent_bookings || []);
 
+      if (occupancyDataSourceElem) {
+        occupancyDataSourceElem.textContent = 'Dữ liệu công suất phòng được cập nhật từ máy chủ';
+      }
+
       if (tableFooterStatusElem) {
-        tableFooterStatusElem.textContent = response.isMock
-          ? 'Đang hiển thị 5 đơn gần nhất (Mock Mode)'
-          : 'Dữ liệu được cập nhật từ máy chủ';
+        tableFooterStatusElem.textContent = 'Dữ liệu được cập nhật từ máy chủ';
       }
 
       if (dashboardLoadingElem) dashboardLoadingElem.hidden = true;
@@ -308,7 +254,126 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  // 9. Cấu hình ảnh giới thiệu trang chủ (chỉ Admin)
+  var heroPanelElem = document.getElementById("hero-setting-panel");
+  var heroFormElem = document.getElementById("hero-setting-form");
+  var heroFileElem = document.getElementById("hero-image-file");
+  var heroAltElem = document.getElementById("hero-image-alt");
+  var heroPreviewElem = document.getElementById("hero-setting-preview-img");
+  var heroBadgeElem = document.getElementById("hero-setting-badge");
+  var heroStatusElem = document.getElementById("hero-setting-status");
+  var heroSaveBtnElem = document.getElementById("hero-setting-save");
+  var heroResetBtnElem = document.getElementById("hero-setting-reset");
+  var DEFAULT_HERO_PREVIEW = "../guest/assets/images/khach-san-da-lat.jpg";
+  var pendingPreviewUrl = null;
+
+  function setHeroStatus(message, tone) {
+    if (!heroStatusElem) return;
+    heroStatusElem.textContent = message || "";
+    heroStatusElem.className = "hero-setting-status" + (tone ? " is-" + tone : "");
+  }
+
+  function applyHeroSettingData(setting) {
+    var data = setting || {};
+    var isCustom = Boolean(data.is_custom && data.image_url);
+    if (heroPreviewElem) {
+      heroPreviewElem.src = isCustom ? data.image_url : DEFAULT_HERO_PREVIEW;
+      heroPreviewElem.alt = data.alt_text || "Xem trước ảnh trang chủ Guest";
+    }
+    if (heroAltElem) {
+      heroAltElem.value = data.alt_text || "";
+    }
+    if (heroBadgeElem) {
+      heroBadgeElem.textContent = isCustom ? "Đang dùng ảnh tùy chỉnh" : "Đang dùng ảnh mặc định";
+      heroBadgeElem.classList.toggle("is-custom", isCustom);
+    }
+    if (heroResetBtnElem) {
+      heroResetBtnElem.disabled = !isCustom;
+    }
+  }
+
+  async function initAdminHeroSetting() {
+    if (!heroPanelElem) return;
+    if (typeof window.staffSessionReady !== "undefined") {
+      await window.staffSessionReady;
+    }
+    if (StaffAPI.getCurrentRole() !== "admin") {
+      heroPanelElem.hidden = true;
+      return;
+    }
+    heroPanelElem.hidden = false;
+    try {
+      var res = await StaffAPI.getHeroImageSetting();
+      applyHeroSettingData(res && res.data ? res.data : null);
+    } catch (err) {
+      setHeroStatus(err.message || "Không tải được cấu hình ảnh trang chủ.", "error");
+    }
+  }
+
+  if (heroFileElem) {
+    heroFileElem.addEventListener("change", function () {
+      var file = heroFileElem.files && heroFileElem.files[0];
+      if (pendingPreviewUrl) {
+        URL.revokeObjectURL(pendingPreviewUrl);
+        pendingPreviewUrl = null;
+      }
+      if (!file) return;
+      if (file.size > 4 * 1024 * 1024) {
+        setHeroStatus("Tệp ảnh vượt quá giới hạn 4 MB.", "error");
+        heroFileElem.value = "";
+        return;
+      }
+      pendingPreviewUrl = URL.createObjectURL(file);
+      if (heroPreviewElem) heroPreviewElem.src = pendingPreviewUrl;
+      setHeroStatus("Đã chọn ảnh mới. Nhấn \"Lưu ảnh trang chủ\" để áp dụng.", "");
+    });
+  }
+
+  if (heroFormElem) {
+    heroFormElem.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var file = heroFileElem && heroFileElem.files ? heroFileElem.files[0] : null;
+      var altText = heroAltElem ? heroAltElem.value.trim() : "";
+      if (!file && !altText) {
+        setHeroStatus("Vui lòng chọn tệp ảnh hoặc nhập mô tả trước khi lưu.", "error");
+        return;
+      }
+      var formData = new FormData();
+      if (file) formData.append("image", file);
+      if (heroAltElem) formData.append("alt_text", altText);
+
+      if (heroSaveBtnElem) heroSaveBtnElem.disabled = true;
+      setHeroStatus("Đang tải ảnh lên hệ thống…", "");
+      try {
+        var res = await StaffAPI.updateHeroImageSetting(formData);
+        if (heroFileElem) heroFileElem.value = "";
+        applyHeroSettingData(res && res.data ? res.data : null);
+        setHeroStatus((res && res.message) || "Đã cập nhật ảnh trang chủ.", "success");
+      } catch (err) {
+        setHeroStatus(err.message || "Không thể lưu ảnh trang chủ.", "error");
+      } finally {
+        if (heroSaveBtnElem) heroSaveBtnElem.disabled = false;
+      }
+    });
+  }
+
+  if (heroResetBtnElem) {
+    heroResetBtnElem.addEventListener("click", async function () {
+      heroResetBtnElem.disabled = true;
+      setHeroStatus("Đang khôi phục ảnh mặc định…", "");
+      try {
+        var res = await StaffAPI.resetHeroImageSetting();
+        if (heroFileElem) heroFileElem.value = "";
+        applyHeroSettingData(res && res.data ? res.data : null);
+        setHeroStatus((res && res.message) || "Đã khôi phục ảnh mặc định.", "success");
+      } catch (err) {
+        setHeroStatus(err.message || "Không thể khôi phục ảnh mặc định.", "error");
+        heroResetBtnElem.disabled = false;
+      }
+    });
+  }
+
   // Khởi động
-  updateModeUI();
   loadDashboardData();
+  initAdminHeroSetting();
 });

@@ -32,6 +32,12 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: HotelReservation/backend/tests/Api/package-lock.json
+      - name: Run Guest frontend JavaScript tests
+        working-directory: HotelReservation/frontend/guest
+        run: node --test tests/*.test.cjs
+      - name: Run Staff frontend JavaScript tests
+        working-directory: HotelReservation/frontend/staff
+        run: node --test tests/*.test.cjs
       - name: Run Playwright API tests with an isolated SQLite database
         env:
           APP_ENV: testing

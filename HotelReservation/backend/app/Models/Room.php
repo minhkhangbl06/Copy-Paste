@@ -53,4 +53,18 @@ class Room extends Model
     {
         return $this->hasMany(HousekeepingTask::class, 'room_id');
     }
+
+    public function toArray(): array
+    {
+        $array = parent::toArray();
+
+        if (array_key_exists('room_type', $array) && is_array($array['room_type'])) {
+            $relationData = $array['room_type'];
+            $array['room_type_detail'] = $relationData;
+            $array['room_type'] = $this->attributes['room_type']
+                ?? ($relationData['name'] ?? null);
+        }
+
+        return $array;
+    }
 }

@@ -1,0 +1,55 @@
+/* Design Tokens - Copy Paste Hotel (Moss & Warm Ivory: Rêu trầm & Kem ấm) */
+
+:root {
+  /* === COLORS === */
+  --color-primary: #214235;
+  --color-primary-hover: #183127;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #3D6353;
+  --color-on-secondary: #FFFFFF;
+  --color-accent: #B46927;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: #F5EAD9;
+  --color-accent-text: #7D4412;
+
+  --color-background: #FAF8F5;
+  --color-foreground: #1F2421;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #1F2421;
+  --color-muted: #F1EDE6;
+  --color-muted-foreground: #5C635E;
+  --color-border: #E2DDD5;
+  --color-border-strong: #CBC4B8;
+
+  --color-success: #1E6B43;
+  --color-success-soft: #E9F5EE;
+  --color-warning: #A15C18;
+  --color-warning-soft: #FDF3E7;
+  --color-destructive: #B42318;
+  --color-destructive-soft: #FEF2F2;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #214235;
+
+  /* === TYPOGRAPHY === */
+  --font-heading: "Be Vietnam Pro", "Noto Sans", Arial, sans-serif;
+  --font-body: "Noto Sans", "Be Vietnam Pro", Arial, sans-serif;
+
+  /* === SPACING (4px grid) === */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* === RADIUS & ELEVATION === */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(31, 36, 33, 0.05);
+  --shadow-md: 0 6px 18px rgba(31, 36, 33, 0.06);
+  --shadow-lg: 0 14px 32px rgba(31, 36, 33, 0.10);
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+}

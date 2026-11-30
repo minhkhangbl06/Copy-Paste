@@ -225,9 +225,11 @@ class DatabaseSeeder extends Seeder
                 'guest_phone'       => '0901234567',
                 'check_in_date'     => '2026-11-02',
                 'check_out_date'    => '2026-11-04',
-                'total_room_amount' => 1600000,
-                'deposit_amount'    => 500000,
-                'status'            => 'checked_in',
+                'total_room_amount'   => 1600000,
+                'deposit_amount'      => 500000,
+                'deposit_paid_amount' => 500000,
+                'deposit_received_at' => now(),
+                'status'              => 'checked_in',
             ]
         );
 
@@ -265,9 +267,11 @@ class DatabaseSeeder extends Seeder
                 'guest_email'       => $guest1->email,
                 'check_in_date'     => $checkIn->toDateString(),
                 'check_out_date'    => $checkOut->toDateString(),
-                'total_room_amount' => (850000 * 2) + (1500000 * 2),
-                'deposit_amount'    => 1500000,
-                'status'            => 'checked_in',
+                'total_room_amount'   => (850000 * 2) + (1500000 * 2),
+                'deposit_amount'      => 1500000,
+                'deposit_paid_amount' => 1500000,
+                'deposit_received_at' => now(),
+                'status'              => 'checked_in',
             ]
         );
 

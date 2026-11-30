@@ -23,22 +23,24 @@ class Invoice extends Model
         'total_amount',
         'status',
         'issued_at',
+        'quoted_checkout_at',
         'paid_at',
         'closed_at',
         'notes',
     ];
 
     protected $casts = [
-        'room_charges'      => 'decimal:2',
-        'service_charges'   => 'decimal:2',
-        'late_checkout_fee' => 'decimal:2',
-        'other_surcharges'  => 'decimal:2',
-        'deposit_deducted'  => 'decimal:2',
-        'tax_amount'        => 'decimal:2',
-        'total_amount'      => 'decimal:2',
-        'issued_at'         => 'datetime',
-        'paid_at'           => 'datetime',
-        'closed_at'         => 'datetime',
+        'room_charges'       => 'decimal:2',
+        'service_charges'    => 'decimal:2',
+        'late_checkout_fee'  => 'decimal:2',
+        'other_surcharges'   => 'decimal:2',
+        'deposit_deducted'   => 'decimal:2',
+        'tax_amount'         => 'decimal:2',
+        'total_amount'       => 'decimal:2',
+        'issued_at'          => 'datetime',
+        'quoted_checkout_at' => 'datetime',
+        'paid_at'            => 'datetime',
+        'closed_at'          => 'datetime',
     ];
 
     public function booking(): BelongsTo

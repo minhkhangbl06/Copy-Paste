@@ -5,21 +5,22 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingRoom;
-use App\Models\HousekeepingEvent;
-use App\Models\HousekeepingTask;
 use App\Models\Room;
 use App\Models\RoomNight;
+use App\Services\BookingCreationService;
+use App\Services\BookingLifecycleService;
 use App\Services\ReservationPricing;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class ReservationController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Room::with('roomType');
+        $query = Room::with('roomType.images');
 
         if ($request->filled('room_type')) {
             $query->where('room_type', $request->query('room_type'));
@@ -40,7 +41,7 @@ class ReservationController extends Controller
 
     public function showRoom($id)
     {
-        $room = Room::with('roomType')->find($id);
+        $room = Room::with('roomType.images')->find($id);
 
         if (!$room) {
             return response()->json([
@@ -91,9 +92,22 @@ class ReservationController extends Controller
             ->pluck('room_id')
             ->toArray();
 
-        $bookedRoomIds = array_unique(array_merge($busyFromNights, $busyFromBookingRooms, $busyLegacy));
+        $today = now()->timezone(config('app.timezone', 'Asia/Ho_Chi_Minh'))->toDateString();
+        $overdueRoomIds = [];
+        if ($checkIn <= $today) {
+            $overdueBookingIds = Booking::overdueCheckedInForArrival($checkIn, $today)->pluck('id');
+            if ($overdueBookingIds->isNotEmpty()) {
+                $overdueLegacy = Booking::whereIn('id', $overdueBookingIds)->whereNotNull('room_id')->pluck('room_id')->toArray();
+                $overdueLinks = BookingRoom::whereIn('booking_id', $overdueBookingIds)->pluck('room_id')->toArray();
+                $overdueRoomIds = array_merge($overdueLegacy, $overdueLinks);
+            }
+        }
 
-        $availableRooms = Room::whereNotIn('id', $bookedRoomIds)
+        $bookedRoomIds = array_unique(array_merge($busyFromNights, $busyFromBookingRooms, $busyLegacy, $overdueRoomIds));
+
+        $availableRooms = Room::with('roomType.images')
+            ->where('is_active', true)
+            ->whereNotIn('id', $bookedRoomIds)
             ->where('status', '!=', 'maintenance')
             ->when($roomType, function ($q) use ($roomType) {
                 $q->where('room_type', $roomType);
@@ -113,128 +127,50 @@ class ReservationController extends Controller
         ], 200);
     }
 
-    public function createBooking(Request $request)
+    public function createBooking(Request $request, BookingCreationService $creationService)
     {
         if (!$request->has('room_ids') && $request->filled('room_id')) {
             $request->merge(['room_ids' => [(int) $request->input('room_id')]]);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'guest_name'     => 'required|string|max:255',
             'guest_phone'    => 'required|string|max:20',
             'guest_email'    => 'nullable|email|max:255',
             'notes'          => 'nullable|string',
+            'guests'         => 'nullable|integer|min:1',
             'room_ids'       => 'required|array|min:1',
             'room_ids.*'     => 'required|integer|distinct|exists:rooms,id',
             'check_in_date'  => 'required|date|after_or_equal:today',
             'check_out_date' => 'required|date|after:check_in_date',
         ]);
 
-        $checkIn = Carbon::parse($request->input('check_in_date'))->startOfDay();
-        $checkOut = Carbon::parse($request->input('check_out_date'))->startOfDay();
-        $nights = $checkIn->diffInDays($checkOut);
-
-        if ($nights < 1) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Thời gian lưu trú tối thiểu là 1 đêm.'
-            ], 400);
-        }
-
-        $roomIds = array_values(array_unique(array_map('intval', $request->input('room_ids'))));
-        $user = $request->user('sanctum') ?? $request->user();
+        $checkIn = Carbon::parse($validated['check_in_date'])->startOfDay();
+        $checkOut = Carbon::parse($validated['check_out_date'])->startOfDay();
+        $user = $request->user();
+        abort_if(!$user, 401, 'Chưa xác thực.');
 
         try {
-            $booking = DB::transaction(function () use ($request, $roomIds, $checkIn, $checkOut, $user) {
-                $rooms = Room::whereKey($roomIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
-                $bookingTotalAmount = 0.0;
-                $bookingDepositAmount = 0.0;
-                $roomPlans = [];
-
-                foreach ($roomIds as $roomId) {
-                    $room = $rooms->get($roomId);
-                    if (!$room) {
-                        throw new \Exception("Không tìm thấy phòng {$roomId}.");
-                    }
-
-                    if ($this->hasRoomConflict($roomId, $checkIn, $checkOut)) {
-                        throw new \Exception("Phòng {$room->room_number} đã có người đặt trong khoảng thời gian này.");
-                    }
-
-                    if ($room->status === 'maintenance') {
-                        throw new \Exception("Phòng " . $room->room_number . " đang bảo trì.");
-                    }
-
-                    $nightlyList = ReservationPricing::nightlyRates($checkIn, $checkOut, (float) $room->price_per_night);
-                    [$totalRoomAmount, $depositAmount] = ReservationPricing::quote($checkIn, $checkOut, (float) $room->price_per_night);
-
-                    $bookingTotalAmount += $totalRoomAmount;
-                    $bookingDepositAmount += $depositAmount;
-
-                    $roomPlans[] = [
-                        'room'         => $room,
-                        'nightly_list' => $nightlyList,
-                        'room_total'   => $totalRoomAmount,
-                    ];
-                }
-
-                $bookingCode = 'BK-' . now()->format('Ymd') . '-' . strtoupper(substr(uniqid(), -5));
-
-                $booking = Booking::create([
-                    'booking_code'      => $bookingCode,
-                    'user_id'           => $user?->id,
-                    'room_id'           => $roomIds[0],
-                    'guest_name'        => $request->input('guest_name'),
-                    'guest_phone'       => $request->input('guest_phone'),
-                    'guest_email'       => $request->input('guest_email'),
-                    'notes'             => $request->input('notes'),
-                    'check_in_date'     => $checkIn->toDateString(),
-                    'check_out_date'    => $checkOut->toDateString(),
-                    'total_room_amount' => round($bookingTotalAmount, 2),
-                    'deposit_amount'    => round($bookingDepositAmount, 2),
-                    'status'            => 'confirmed',
-                ]);
-
-                foreach ($roomPlans as $plan) {
-                    $room = $plan['room'];
-                    $bookingRoom = BookingRoom::create([
-                        'booking_id'        => $booking->id,
-                        'room_id'           => $room->id,
-                        'check_in_date'     => $checkIn->toDateString(),
-                        'check_out_date'    => $checkOut->toDateString(),
-                        'price_per_night'   => $room->price_per_night,
-                        'total_room_amount' => $plan['room_total'],
-                        'status'            => 'reserved',
-                    ]);
-
-                    foreach ($plan['nightly_list'] as $night) {
-                        RoomNight::create([
-                            'booking_room_id' => $bookingRoom->id,
-                            'room_id'         => $room->id,
-                            'stay_date'       => $night['stay_date'],
-                            'rate_applied'    => $night['rate'],
-                            'rate'            => $night['rate'],
-                            'price'           => $night['rate'],
-                            'status'          => 'reserved',
-                        ]);
-                    }
-                }
-
-                return $booking->load(['room', 'bookingRooms.room', 'bookingRooms.roomNights']);
-            });
+            $booking = $creationService->create($validated['room_ids'], $checkIn, $checkOut, [
+                'user_id'            => $user->id,
+                'guest_name'         => $validated['guest_name'],
+                'guest_phone'        => $validated['guest_phone'],
+                'guest_email'        => $validated['guest_email'] ?? null,
+                'notes'              => $validated['notes'] ?? null,
+                'guests'             => $validated['guests'] ?? null,
+                'set_legacy_room_id' => true,
+            ]);
 
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Đặt phòng thành công.',
-                'data'    => $booking
+                'data'    => $booking,
             ], 201);
-
-        } catch (\Exception $e) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return response()->json([
                 'status'  => 'error',
-                'message' => $e->getMessage()
-            ], 409);
+                'message' => $e->getMessage(),
+            ], $e->getStatusCode());
         }
     }
 
@@ -246,6 +182,7 @@ class ReservationController extends Controller
             'bookingRooms.roomNights',
             'serviceOrders.items.service',
             'invoice.items',
+            'invoice.payments',
         ])->find($id);
 
         if (!$booking) {
@@ -255,13 +192,7 @@ class ReservationController extends Controller
             ], 404);
         }
 
-        $user = $request->user('sanctum') ?? $request->user();
-        if ($user && $user->isGuest() && $booking->user_id !== null && $booking->user_id !== $user->id) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Truy cập bị từ chối: Bạn không có quyền xem đơn đặt phòng này.'
-            ], 403);
-        }
+        Gate::authorize('view', $booking);
 
         return response()->json([
             'status'  => 'success',
@@ -270,65 +201,111 @@ class ReservationController extends Controller
         ], 200);
     }
 
-    public function updateBooking(Request $request, $id)
+    public function updateBooking(Request $request, $id, BookingCreationService $creationService)
     {
-        $booking = Booking::with('bookingRooms')->find($id);
-
-        if (!$booking) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Không tìm thấy đơn đặt phòng.'
-            ], 404);
-        }
-
-        $user = $request->user('sanctum') ?? $request->user();
-        if ($user && $user->isGuest() && $booking->user_id !== null && $booking->user_id !== $user->id) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Truy cập bị từ chối: Bạn không có quyền chỉnh sửa đơn đặt phòng này.'
-            ], 403);
-        }
-
-        if (in_array($booking->status, ['checked_in', 'checked_out', 'cancelled'])) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Không thể sửa đơn ở trạng thái ' . $booking->status
-            ], 400);
-        }
-
         $request->validate([
-            'room_id'        => 'nullable|integer|exists:rooms,id',
-            'room_ids'       => 'nullable|array|min:1',
+            'room_id'        => 'sometimes|required|integer|exists:rooms,id',
+            'room_ids'       => 'sometimes|required|array|min:1',
             'room_ids.*'     => 'required|integer|distinct|exists:rooms,id',
-            'check_in_date'  => 'nullable|date',
-            'check_out_date' => 'nullable|date',
-            'guest_name'     => 'nullable|string|max:255',
-            'guest_phone'    => 'nullable|string|max:20',
+            'check_in_date'  => 'sometimes|required|date',
+            'check_out_date' => 'sometimes|required|date',
+            'guests'         => 'sometimes|required|integer|min:1',
+            'guest_name'     => 'sometimes|required|string|max:255',
+            'guest_phone'    => 'sometimes|required|string|max:20',
             'guest_email'    => 'nullable|email|max:255',
             'notes'          => 'nullable|string',
         ]);
 
-        if ($request->has('room_ids')) {
-            $roomIds = array_values(array_unique(array_map('intval', $request->input('room_ids'))));
-        } elseif ($request->filled('room_id')) {
-            $roomIds = [(int) $request->input('room_id')];
-        } elseif ($booking->bookingRooms->isNotEmpty()) {
-            $roomIds = $booking->bookingRooms->pluck('room_id')->map(fn ($v) => (int) $v)->all();
-        } else {
-            $roomIds = [(int) $booking->room_id];
-        }
-
-        $checkIn = Carbon::parse($request->input('check_in_date') ?? $booking->check_in_date)->startOfDay();
-        $checkOut = Carbon::parse($request->input('check_out_date') ?? $booking->check_out_date)->startOfDay();
-        if ($checkIn->gte($checkOut)) {
-            throw ValidationException::withMessages([
-                'check_out_date' => 'Ngày trả phòng phải sau ngày nhận phòng.',
-            ]);
-        }
-
         try {
-            $updated = DB::transaction(function () use ($request, $booking, $roomIds, $checkIn, $checkOut) {
-                $rooms = Room::whereKey($roomIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $updated = DB::transaction(function () use ($request, $id, $creationService) {
+                $booking = Booking::with('bookingRooms')->lockForUpdate()->find($id);
+
+                if (!$booking) {
+                    abort(404, 'Không tìm thấy đơn đặt phòng.');
+                }
+
+                Gate::authorize('update', $booking);
+
+                if (in_array($booking->status, ['checked_in', 'checked_out', 'cancelled'], true)) {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'Không thể sửa đơn ở trạng thái ' . $booking->status,
+                    ], 400);
+                }
+
+                $currentRoomIds = $booking->bookingRooms->isNotEmpty()
+                    ? $booking->bookingRooms->pluck('room_id')->map(fn ($v) => (int) $v)->values()->all()
+                    : array_values(array_filter([(int) $booking->room_id]));
+
+                if ($request->has('room_ids')) {
+                    $roomIds = array_values(array_unique(array_map('intval', $request->input('room_ids'))));
+                } elseif ($request->filled('room_id')) {
+                    $roomIds = [(int) $request->input('room_id')];
+                } else {
+                    $roomIds = $currentRoomIds;
+                }
+
+                $checkIn = Carbon::parse($request->input('check_in_date') ?? $booking->check_in_date)->startOfDay();
+                $checkOut = Carbon::parse($request->input('check_out_date') ?? $booking->check_out_date)->startOfDay();
+                $today = now()->timezone(config('app.timezone', 'Asia/Ho_Chi_Minh'))->startOfDay();
+                if ($request->has('check_in_date') && $checkIn->lt($today)) {
+                    throw ValidationException::withMessages([
+                        'check_in_date' => 'Ngày nhận phòng không được nhỏ hơn ngày hôm nay.',
+                    ]);
+                }
+                if ($checkIn->gte($checkOut)) {
+                    throw ValidationException::withMessages([
+                        'check_out_date' => 'Ngày trả phòng phải sau ngày nhận phòng.',
+                    ]);
+                }
+                if ($checkIn->diffInDays($checkOut) > ReservationPricing::MAX_STAY_NIGHTS) {
+                    throw ValidationException::withMessages([
+                        'check_out_date' => 'Thời gian lưu trú tối đa là ' . ReservationPricing::MAX_STAY_NIGHTS . ' đêm.',
+                    ]);
+                }
+
+                $effectiveGuests = $request->has('guests')
+                    ? ($request->input('guests') !== null ? (int) $request->input('guests') : null)
+                    : ($booking->guests !== null ? (int) $booking->guests : null);
+
+                $contactFields = [
+                    'guest_name'  => $request->input('guest_name', $booking->guest_name),
+                    'guest_phone' => $request->input('guest_phone', $booking->guest_phone),
+                    'guest_email' => $request->input('guest_email', $booking->guest_email),
+                    'notes'       => $request->input('notes', $booking->notes),
+                    'guests'      => $effectiveGuests,
+                ];
+
+                $sortedCurrent = $currentRoomIds;
+                $sortedRequested = $roomIds;
+                sort($sortedCurrent);
+                sort($sortedRequested);
+
+                $roomsOrDatesChanged = $sortedRequested !== $sortedCurrent
+                    || $checkIn->toDateString() !== $booking->check_in_date->toDateString()
+                    || $checkOut->toDateString() !== $booking->check_out_date->toDateString();
+
+                if (!$roomsOrDatesChanged) {
+                    if ($request->has('guests') && $effectiveGuests !== null) {
+                        $currentRooms = Room::with('roomType')->whereKey($currentRoomIds)->lockForUpdate()->get();
+                        $creationService->assertRoomsCapacity($currentRooms, $effectiveGuests);
+                    }
+                    $booking->update($contactFields);
+
+                    return $booking->fresh(['room', 'bookingRooms.room', 'bookingRooms.roomNights']);
+                }
+
+                $invoice = $booking->invoice()->lockForUpdate()->first();
+                if (
+                    $invoice
+                    && ($invoice->closed_at !== null || in_array($invoice->status, ['paid', 'partially_paid'], true) || $invoice->payments()->where('status', 'success')->exists())
+                ) {
+                    throw new \RuntimeException('Đơn đặt phòng đã có hóa đơn thanh toán hoặc đã đóng, không thể đổi phòng/ngày.');
+                }
+
+                $rooms = Room::with('roomType')->whereKey($roomIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+                $creationService->assertRoomsCapacity($rooms->values(), $effectiveGuests);
 
                 $bookingTotalAmount = 0.0;
                 $bookingDepositAmount = 0.0;
@@ -336,12 +313,12 @@ class ReservationController extends Controller
 
                 foreach ($roomIds as $roomId) {
                     $room = $rooms->get($roomId);
-                    if (!$room || $room->status === 'maintenance') {
-                        throw new \Exception('Phòng được chọn không khả dụng hoặc đang bảo trì.');
+                    if (!$room || !$room->is_active || $room->status === 'maintenance') {
+                        throw new \RuntimeException('Phòng được chọn không hoạt động hoặc đang bảo trì.');
                     }
 
-                    if ($this->hasRoomConflict($roomId, $checkIn, $checkOut, $booking->id)) {
-                        throw new \Exception('Phòng đã có người đặt trong thời gian sửa đổi này.');
+                    if ($creationService->hasRoomConflict($roomId, $checkIn, $checkOut, $booking->id)) {
+                        throw new \RuntimeException('Phòng đã có người đặt trong thời gian sửa đổi này.');
                     }
 
                     $nightlyList = ReservationPricing::nightlyRates($checkIn, $checkOut, (float) $room->price_per_night);
@@ -362,16 +339,15 @@ class ReservationController extends Controller
                 })->delete();
                 BookingRoom::where('booking_id', $booking->id)->delete();
 
+                $newDepositRequired = round($bookingDepositAmount, 2);
+
                 $booking->update([
+                    ...$contactFields,
                     'room_id'           => $roomIds[0],
-                    'guest_name'        => $request->input('guest_name', $booking->guest_name),
-                    'guest_phone'       => $request->input('guest_phone', $booking->guest_phone),
-                    'guest_email'       => $request->input('guest_email', $booking->guest_email),
-                    'notes'             => $request->input('notes', $booking->notes),
                     'check_in_date'     => $checkIn->toDateString(),
                     'check_out_date'    => $checkOut->toDateString(),
                     'total_room_amount' => round($bookingTotalAmount, 2),
-                    'deposit_amount'    => round($bookingDepositAmount, 2),
+                    'deposit_amount'    => $newDepositRequired,
                 ]);
 
                 foreach ($roomPlans as $plan) {
@@ -387,6 +363,11 @@ class ReservationController extends Controller
                     ]);
 
                     foreach ($plan['nightly_list'] as $night) {
+                        RoomNight::where('room_id', $room->id)
+                            ->whereDate('stay_date', $night['stay_date'])
+                            ->where('status', 'released')
+                            ->delete();
+
                         RoomNight::create([
                             'booking_room_id' => $bookingRoom->id,
                             'room_id'         => $room->id,
@@ -399,81 +380,54 @@ class ReservationController extends Controller
                     }
                 }
 
+                if ($invoice && $invoice->status !== 'cancelled' && $invoice->closed_at === null) {
+                    $booking->load(['room', 'bookingRooms.room', 'bookingRooms.roomNights', 'serviceOrders.items.service']);
+                    $calculator = app(\App\Services\InvoiceCalculationService::class);
+                    $checkoutAt = $invoice->quoted_checkout_at ? Carbon::parse($invoice->quoted_checkout_at) : now();
+                    $calc = $calculator->calculateBookingCharges($booking, $checkoutAt, (float) ($invoice->other_surcharges ?? 0.0));
+                    $charges = $calc['charges'];
+
+                    $invoice->update([
+                        'room_charges'      => $charges['room_charges'],
+                        'service_charges'   => $charges['service_charges'],
+                        'late_checkout_fee' => $charges['late_checkout_fee'],
+                        'other_surcharges'  => $charges['other_surcharges'],
+                        'deposit_deducted'  => $charges['deposit_deducted'],
+                        'tax_amount'        => $charges['tax_amount'],
+                        'total_amount'      => $charges['total_amount'],
+                        'status'            => $charges['total_amount'] <= 0 ? 'paid' : 'unpaid',
+                    ]);
+                    $calculator->syncInvoiceItems($invoice, $calc['invoice_items']);
+                }
+
                 return $booking->fresh(['room', 'bookingRooms.room', 'bookingRooms.roomNights']);
             });
+
+            if ($updated instanceof \Illuminate\Http\JsonResponse) {
+                return $updated;
+            }
 
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Cập nhật đơn đặt phòng thành công.',
-                'data'    => $updated
+                'data'    => $updated,
             ], 200);
-        } catch (\Exception $e) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
             return response()->json([
                 'status'  => 'error',
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 409);
         }
     }
 
-    public function cancelBooking(Request $request, $id)
+    public function cancelBooking(int $id, BookingLifecycleService $lifecycle)
     {
-        $booking = Booking::find($id);
-
-        if (!$booking) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Không tìm thấy đơn đặt phòng.'
-            ], 404);
-        }
-
-        $user = $request->user('sanctum') ?? $request->user();
-        if ($user && $user->isGuest() && $booking->user_id !== null && $booking->user_id !== $user->id) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Truy cập bị từ chối: Bạn không có quyền hủy đơn đặt phòng này.'
-            ], 403);
-        }
-
-        if (in_array($booking->status, ['checked_out', 'cancelled'])) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Đơn đặt phòng này không thể hủy.'
-            ], 400);
-        }
-
-        $checkInDateTime = Carbon::parse($booking->check_in_date->format('Y-m-d') . ' 14:00:00');
-        $now = now();
-        $diffHours = $now->diffInHours($checkInDateTime, false);
-
-        $refundRate = ReservationPricing::refundRate($diffHours);
-
-        $depositAmount = (float) $booking->deposit_amount;
-        $refundAmount = $depositAmount * $refundRate;
-
-        DB::transaction(function () use ($booking) {
-            $booking->status = 'cancelled';
-            $booking->save();
-
-            BookingRoom::where('booking_id', $booking->id)
-                ->update(['status' => 'cancelled']);
-
-            RoomNight::whereHas('bookingRoom', function ($q) use ($booking) {
-                $q->where('booking_id', $booking->id);
-            })->delete();
-        });
-
         return response()->json([
             'status'  => 'success',
             'message' => 'Hủy đặt phòng thành công.',
-            'data'    => [
-                'booking_id'      => $booking->id,
-                'booking_code'    => $booking->booking_code,
-                'status'          => $booking->status,
-                'hours_remaining' => round($diffHours, 1),
-                'refund_rate'     => ($refundRate * 100) . '%',
-                'deposit_paid'    => $depositAmount,
-                'refund_amount'   => $refundAmount
-            ]
+            'data'    => $lifecycle->cancel($id),
         ], 200);
     }
 
@@ -481,9 +435,10 @@ class ReservationController extends Controller
     {
         $query = Booking::with(['room', 'bookingRooms.room']);
 
-        $user = $request->user('sanctum') ?? $request->user();
-        if ($user && $user->isGuest()) {
-            $query->where('user_id', $user->id);
+        $user = $request->user();
+        abort_if(!$user, 401, 'Chưa xác thực.');
+        if ($user->isGuest()) {
+            $query->whereNotNull('user_id')->where('user_id', $user->id);
         }
 
         if ($request->filled('status') && $request->query('status') !== 'all') {
@@ -518,139 +473,29 @@ class ReservationController extends Controller
         ], 200);
     }
 
-    public function checkIn(Request $request, $id)
+    public function checkIn(int $id, BookingLifecycleService $lifecycle)
     {
-        $booking = Booking::with(['room', 'bookingRooms.room'])->find($id);
-
-        if (!$booking) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Không tìm thấy đơn đặt phòng.'
-            ], 404);
-        }
-
-        if ($booking->status === 'checked_in') {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Đơn đặt phòng này đã hoàn tất check-in trước đó.'
-            ], 400);
-        }
-
-        if (in_array($booking->status, ['checked_out', 'cancelled'])) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Không thể check-in cho đơn ở trạng thái ' . $booking->status . '.'
-            ], 400);
-        }
-
-        $targetRooms = $booking->bookingRooms->isNotEmpty()
-            ? $booking->bookingRooms->pluck('room')->filter()
-            : collect([$booking->room])->filter();
-
-        foreach ($targetRooms as $room) {
-            if ($room->status === 'maintenance') {
-                return response()->json([
-                    'status'  => 'error',
-                    'message' => 'Phòng ' . $room->room_number . ' đang bảo trì, không thể check-in.'
-                ], 400);
-            }
-        }
-
-        DB::transaction(function () use ($booking, $targetRooms) {
-            $booking->update(['status' => 'checked_in']);
-
-            if ($booking->bookingRooms->isNotEmpty()) {
-                BookingRoom::where('booking_id', $booking->id)
-                    ->where('status', '!=', 'cancelled')
-                    ->update(['status' => 'occupied']);
-
-                RoomNight::whereHas('bookingRoom', function ($q) use ($booking) {
-                    $q->where('booking_id', $booking->id);
-                })->update(['status' => 'occupied']);
-            }
-
-            foreach ($targetRooms as $room) {
-                $room->update(['status' => 'occupied']);
-            }
-        });
+        $booking = $lifecycle->checkIn($id);
 
         return response()->json([
             'status'  => 'success',
             'message' => 'Check-in thành công cho khách ' . $booking->guest_name . '.',
-            'data'    => $booking->fresh(['room', 'bookingRooms.room'])
+            'data'    => $booking,
         ], 200);
     }
 
-    public function checkOut(Request $request, $id)
+    public function checkOut(Request $request, int $id, BookingLifecycleService $lifecycle)
     {
-        $booking = Booking::with(['room', 'bookingRooms.room'])->find($id);
-
-        if (!$booking) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Không tìm thấy đơn đặt phòng.'
-            ], 404);
-        }
-
-        if ($booking->status !== 'checked_in') {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Chỉ có thể check-out cho đơn đang ở trạng thái checked_in.'
-            ], 400);
-        }
-
-        $checkoutTime = $request->filled('actual_checkout_at') 
-            ? Carbon::parse($request->input('actual_checkout_at')) 
+        $checkoutTime = $request->filled('actual_checkout_at')
+            ? Carbon::parse($request->input('actual_checkout_at'))
             : now();
 
-        $user = $request->user('sanctum') ?? $request->user();
-        $targetRooms = $booking->bookingRooms->isNotEmpty()
-            ? $booking->bookingRooms->pluck('room')->filter()
-            : collect([$booking->room])->filter();
-
-        DB::transaction(function () use ($booking, $targetRooms, $checkoutTime, $user) {
-            $booking->update([
-                'status'             => 'checked_out',
-                'actual_checkout_at' => $checkoutTime,
-            ]);
-
-            if ($booking->bookingRooms->isNotEmpty()) {
-                BookingRoom::where('booking_id', $booking->id)
-                    ->where('status', '!=', 'cancelled')
-                    ->update(['status' => 'checked_out']);
-
-                RoomNight::whereHas('bookingRoom', function ($q) use ($booking) {
-                    $q->where('booking_id', $booking->id);
-                })->update(['status' => 'released']);
-            }
-
-            foreach ($targetRooms as $room) {
-                $room->update(['status' => 'dirty']);
-
-                $task = HousekeepingTask::create([
-                    'room_id'      => $room->id,
-                    'booking_id'   => $booking->id,
-                    'task_type'    => 'checkout_clean',
-                    'status'       => 'pending',
-                    'notes'        => 'Dọn phòng sau khi khách ' . $booking->guest_name . ' check-out.',
-                    'scheduled_at' => now(),
-                ]);
-
-                HousekeepingEvent::create([
-                    'task_id'     => $task->id,
-                    'actor_id'    => $user?->id,
-                    'event_type'  => 'task_created',
-                    'from_status' => null,
-                    'to_status'   => 'pending',
-                    'note'        => 'Khởi tạo công việc dọn dẹp phòng ' . $room->room_number . ' tự động sau khi check-out.',
-                ]);
-            }
-        });
+        $booking = $lifecycle->checkOutWithPaidInvoice($id, $checkoutTime, $request->user()?->id);
 
         return response()->json([
             'status'  => 'success',
             'message' => 'Check-out thành công cho đơn ' . $booking->booking_code . '.',
-            'data'    => $booking->fresh(['room', 'bookingRooms.room'])
+            'data'    => $booking,
         ], 200);
     }
 
@@ -691,9 +536,20 @@ class ReservationController extends Controller
             return true;
         }
 
-        return Booking::where('room_id', $roomId)
+        $legacyConflict = Booking::where('room_id', $roomId)
             ->when($excludeBookingId !== null, fn ($q) => $q->where('id', '!=', $excludeBookingId))
             ->overlappingStay($inStr, $outStr)
+            ->exists();
+
+        if ($legacyConflict) {
+            return true;
+        }
+
+        $today = now()->timezone(config('app.timezone', 'Asia/Ho_Chi_Minh'))->toDateString();
+
+        return Booking::forRoom($roomId)
+            ->overdueCheckedInForArrival($inStr, $today)
+            ->when($excludeBookingId !== null, fn ($q) => $q->where('id', '!=', $excludeBookingId))
             ->exists();
     }
 }

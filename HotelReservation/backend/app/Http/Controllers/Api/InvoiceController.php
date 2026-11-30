@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Services\BookingLifecycleService;
 use App\Services\InvoiceCalculationService;
 use App\Services\LateCheckoutService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 class InvoiceController extends Controller
@@ -26,28 +28,35 @@ class InvoiceController extends Controller
      */
     public function preview(Request $request, int $bookingId): JsonResponse
     {
+        $request->validate([
+            'checkout_time'    => 'nullable|date',
+            'other_surcharges' => 'nullable|numeric|min:0',
+        ]);
+
         $booking = Booking::with([
             'room',
             'bookingRooms.room',
             'bookingRooms.roomNights',
             'serviceOrders.items.service',
+            'invoice',
         ])->findOrFail($bookingId);
 
-        $user = $request->user('sanctum') ?? $request->user();
-        if ($user && $user->isGuest() && $booking->user_id !== null && $booking->user_id !== $user->id) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Truy cập bị từ chối: Bạn không có quyền xem bảng kê hóa đơn này.'
-            ], 403);
-        }
+        Gate::authorize('view', $booking);
 
         $checkoutTime = $request->filled('checkout_time') 
             ? Carbon::parse($request->query('checkout_time')) 
             : now();
 
-        $otherSurcharges = (float) $request->query('other_surcharges', 0);
+        $hasExplicitSurcharges = $request->exists('other_surcharges')
+            && $request->query('other_surcharges') !== null
+            && $request->query('other_surcharges') !== '';
+
+        $otherSurcharges = $hasExplicitSurcharges
+            ? (float) $request->query('other_surcharges')
+            : (float) ($booking->invoice?->other_surcharges ?? 0.0);
 
         $previewData = $this->calculationService->calculateBookingCharges($booking, $checkoutTime, $otherSurcharges);
+        $previewData['blocking_service_orders'] = app(\App\Services\BookingLifecycleService::class)->getCheckoutBlockers($booking);
 
         return response()->json([
             'status'  => 'success',
@@ -96,59 +105,85 @@ class InvoiceController extends Controller
             'notes'            => 'nullable|string',
         ]);
 
-        $booking = Booking::with([
-            'room',
-            'bookingRooms.room',
-            'bookingRooms.roomNights',
-            'serviceOrders.items.service',
-        ])->findOrFail($bookingId);
-
-        $checkoutTime = !empty($validated['checkout_time']) 
-            ? Carbon::parse($validated['checkout_time']) 
+        $checkoutTime = !empty($validated['checkout_time'])
+            ? Carbon::parse($validated['checkout_time'])
             : now();
 
-        $otherSurcharges = (float) ($validated['other_surcharges'] ?? 0);
+        $hasExplicitSurcharges = array_key_exists('other_surcharges', $validated)
+            && $validated['other_surcharges'] !== null;
 
-        $calc = $this->calculationService->calculateBookingCharges($booking, $checkoutTime, $otherSurcharges);
-        $charges = $calc['charges'];
+        $invoice = DB::transaction(function () use ($bookingId, $validated, $checkoutTime, $hasExplicitSurcharges) {
+            $booking = Booking::with([
+                'room',
+                'bookingRooms.room',
+                'bookingRooms.roomNights',
+                'serviceOrders.items.service',
+            ])->lockForUpdate()->findOrFail($bookingId);
 
-        $invoice = DB::transaction(function () use ($booking, $charges, $calc, $validated, $checkoutTime) {
-            // Cập nhật actual_checkout_at vào booking
-            $booking->update(['actual_checkout_at' => $checkoutTime]);
+            $existing = Invoice::where('booking_id', $booking->id)->lockForUpdate()->first();
+            if ($existing) {
+                abort_if(
+                    $existing->closed_at !== null || $existing->status === 'cancelled',
+                    409,
+                    'Hóa đơn đã đóng hoặc đã hủy, không thể cập nhật.'
+                );
+            }
 
-            // Tạo hoặc cập nhật đúng 1 hóa đơn duy nhất cho booking
-            $invoice = Invoice::updateOrCreate(
-                ['booking_id' => $booking->id],
-                [
-                    'invoice_code'      => 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(5)),
-                    'room_charges'      => $charges['room_charges'],
-                    'service_charges'   => $charges['service_charges'],
-                    'late_checkout_fee' => $charges['late_checkout_fee'],
-                    'other_surcharges'  => $charges['other_surcharges'],
-                    'deposit_deducted'  => $charges['deposit_deducted'],
-                    'tax_amount'        => $charges['tax_amount'],
-                    'total_amount'      => $charges['total_amount'],
-                    'status'            => $charges['total_amount'] <= 0 ? 'paid' : 'unpaid',
-                    'issued_at'         => now(),
-                    'notes'             => $validated['notes'] ?? null,
-                ]
+            $otherSurcharges = $hasExplicitSurcharges
+                ? (float) $validated['other_surcharges']
+                : (float) ($existing?->other_surcharges ?? 0.0);
+
+            $calc = $this->calculationService->calculateBookingCharges($booking, $checkoutTime, $otherSurcharges);
+            $charges = $calc['charges'];
+
+            $totalPaid = $existing
+                ? (float) $existing->payments()->where('status', 'success')->sum('amount')
+                : 0.0;
+
+            abort_if(
+                $totalPaid > (float) $charges['total_amount'] + 0.005,
+                409,
+                'Tổng hóa đơn mới thấp hơn số tiền đã thu. Vui lòng xử lý hoàn tiền trước khi giảm tổng hóa đơn.'
             );
 
-            // Xóa các items cũ nếu sinh lại hóa đơn
-            $invoice->items()->delete();
+            if ($charges['total_amount'] <= 0 || $totalPaid >= $charges['total_amount'] - 0.005) {
+                $status = 'paid';
+                $paidAt = $existing?->paid_at ?? now();
+            } elseif ($totalPaid > 0) {
+                $status = 'partially_paid';
+                $paidAt = null;
+            } else {
+                $status = 'unpaid';
+                $paidAt = null;
+            }
 
-            // Lưu chi tiết từng dòng INVOICE_ITEMS
-            foreach ($calc['invoice_items'] as $itemData) {
-                $invoice->items()->create([
-                    'booking_room_id' => $itemData['booking_room_id'],
-                    'room_id'         => $itemData['room_id'],
-                    'item_type'       => $itemData['item_type'],
-                    'description'     => $itemData['description'],
-                    'quantity'        => $itemData['quantity'],
-                    'unit_price'      => $itemData['unit_price'],
-                    'amount'          => $itemData['amount'],
+            $attributes = [
+                'room_charges'       => $charges['room_charges'],
+                'service_charges'    => $charges['service_charges'],
+                'late_checkout_fee'  => $charges['late_checkout_fee'],
+                'other_surcharges'   => $charges['other_surcharges'],
+                'deposit_deducted'   => $charges['deposit_deducted'],
+                'tax_amount'         => $charges['tax_amount'],
+                'total_amount'       => $charges['total_amount'],
+                'status'             => $status,
+                'paid_at'            => $paidAt,
+                'issued_at'          => $existing?->issued_at ?? now(),
+                'quoted_checkout_at' => $checkoutTime,
+                'notes'              => $validated['notes'] ?? ($existing?->notes),
+            ];
+
+            if ($existing) {
+                $existing->update($attributes);
+                $invoice = $existing;
+            } else {
+                $invoice = Invoice::create([
+                    'booking_id'   => $booking->id,
+                    'invoice_code' => 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(5)),
+                    ...$attributes,
                 ]);
             }
+
+            $this->calculationService->syncInvoiceItems($invoice, $calc['invoice_items']);
 
             return $invoice->load(['booking.room', 'booking.bookingRooms.room', 'payments', 'items']);
         });
@@ -161,36 +196,88 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Ghi nhận thanh toán cho Hóa đơn (hỗ trợ tiền mặt, chuyển khoản, thẻ).
+     * Ghi nhận thanh toán cho Hóa đơn (hỗ trợ tiền mặt, chuyển khoản, thẻ, ví điện tử).
      */
-    public function recordPayment(Request $request, int $id): JsonResponse
+    public function recordPayment(Request $request, int $id, BookingLifecycleService $lifecycle): JsonResponse
     {
         $validated = $request->validate([
-            'amount'         => 'required|numeric|min:1',
-            'payment_method' => 'required|in:cash,credit_card,bank_transfer',
-            'notes'          => 'nullable|string',
+            'amount'           => 'required|numeric|min:1',
+            'payment_method'   => 'required|in:cash,credit_card,bank_transfer,vnpay,momo',
+            'transaction_code' => 'required|string|max:100',
+            'notes'            => 'nullable|string',
         ]);
 
-        $invoice = Invoice::with(['booking', 'payments'])->findOrFail($id);
+        $txCode = trim($validated['transaction_code']);
+        if ($txCode === '') {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Mã giao dịch không được để trống.',
+                'errors'  => ['transaction_code' => ['Mã giao dịch không được để trống.']],
+            ], 422);
+        }
 
-        $payment = DB::transaction(function () use ($invoice, $validated) {
+        $result = DB::transaction(function () use ($id, $validated, $txCode, $lifecycle) {
+            $invoiceRef = Invoice::select(['id', 'booking_id'])->findOrFail($id);
+            $booking = Booking::lockForUpdate()->findOrFail($invoiceRef->booking_id);
+            $invoice = Invoice::whereKey($id)->lockForUpdate()->firstOrFail();
+
+            abort_if(
+                $invoice->status === 'cancelled' || $invoice->closed_at !== null,
+                409,
+                'Hóa đơn đã đóng hoặc đã hủy, không thể ghi nhận thanh toán.'
+            );
+            abort_unless(
+                $booking->status === 'checked_in',
+                409,
+                'Chỉ có thể ghi nhận thanh toán hóa đơn khi khách đã nhận phòng.'
+            );
+
+            $existingPayment = Payment::where('transaction_code', $txCode)->first();
+            if ($existingPayment) {
+                $sameInvoice = (int) $existingPayment->invoice_id === (int) $invoice->id;
+                $sameAmount = abs((float) $existingPayment->amount - (float) $validated['amount']) < 0.005;
+                $sameMethod = $existingPayment->payment_method === $validated['payment_method'];
+
+                abort_if(
+                    !$sameInvoice || !$sameAmount || !$sameMethod,
+                    409,
+                    'Mã giao dịch đã được sử dụng cho giao dịch thanh toán khác.'
+                );
+
+                return [
+                    'invoice' => $invoice->fresh(['payments', 'items']),
+                    'payment' => $existingPayment,
+                ];
+            }
+
+            $lifecycle->assertInvoiceMatchesBookingRoomCharges($booking, $invoice);
+            $lifecycle->assertNoServiceDriftForPayment($booking, $invoice);
+
+            $totalPaid = (float) $invoice->payments()->where('status', 'success')->sum('amount');
+            $remaining = max(0.0, round((float) $invoice->total_amount - $totalPaid, 2));
+
+            abort_if($remaining <= 0, 409, 'Hóa đơn đã được thanh toán đủ, không thể ghi nhận thêm thanh toán.');
+            abort_if(
+                (float) $validated['amount'] > $remaining + 0.005,
+                422,
+                'Số tiền thanh toán vượt quá số dư còn lại của hóa đơn.'
+            );
+
             $payment = Payment::create([
-                'payment_code'   => 'PAY-' . date('Ymd') . '-' . strtoupper(Str::random(5)),
-                'invoice_id'     => $invoice->id,
-                'booking_id'     => $invoice->booking_id,
-                'amount'         => $validated['amount'],
-                'payment_method' => $validated['payment_method'],
-                'status'         => 'success',
-                'paid_at'        => now(),
-                'notes'          => $validated['notes'] ?? null,
+                'invoice_id'       => $invoice->id,
+                'amount'           => $validated['amount'],
+                'payment_method'   => $validated['payment_method'],
+                'transaction_code' => $txCode,
+                'status'           => 'success',
+                'notes'            => $validated['notes'] ?? null,
             ]);
 
-            $totalPaid = $invoice->payments()->where('status', 'success')->sum('amount');
+            $newTotalPaid = $totalPaid + (float) $validated['amount'];
 
-            if ($totalPaid >= $invoice->total_amount) {
+            if ($newTotalPaid >= (float) $invoice->total_amount - 0.005) {
                 $invoice->update([
                     'status'  => 'paid',
-                    'paid_at' => now(),
+                    'paid_at' => $invoice->paid_at ?? now(),
                 ]);
             } else {
                 $invoice->update([
@@ -198,15 +285,18 @@ class InvoiceController extends Controller
                 ]);
             }
 
-            return $payment;
+            return [
+                'invoice' => $invoice->fresh(['payments', 'items']),
+                'payment' => $payment,
+            ];
         });
 
         return response()->json([
             'status'  => 'success',
             'message' => 'Ghi nhận thanh toán thành công.',
             'data'    => [
-                'invoice'     => $invoice->fresh(['payments', 'items']),
-                'new_payment' => $payment,
+                'invoice'     => $result['invoice'],
+                'new_payment' => $result['payment'],
             ],
         ]);
     }
@@ -216,63 +306,68 @@ class InvoiceController extends Controller
      * Chặn đóng hóa đơn khi chưa thu đủ (BR rule).
      * Khi đóng, chuyển booking thành 'checked_out' và các phòng thành 'dirty'.
      */
-    public function closeInvoice(int $id): JsonResponse
+    public function closeInvoice(Request $request, int $id, BookingLifecycleService $lifecycle): JsonResponse
     {
-        $invoice = Invoice::with([
-            'booking.room',
-            'booking.bookingRooms.room',
-            'payments',
-            'items',
-        ])->findOrFail($id);
+        $validated = $request->validate([
+            'checkout_time' => 'nullable|date',
+        ]);
 
-        $totalPaid = (float) $invoice->payments()->where('status', 'success')->sum('amount');
+        return DB::transaction(function () use ($request, $id, $validated, $lifecycle) {
+            $invoiceRef = Invoice::select(['id', 'booking_id'])->findOrFail($id);
+            $booking = Booking::lockForUpdate()->findOrFail($invoiceRef->booking_id);
+            $invoice = Invoice::whereKey($id)->lockForUpdate()->firstOrFail();
 
-        // Chặn đóng hóa đơn khi chưa thu đủ tiền
-        if ($totalPaid < (float) $invoice->total_amount) {
+            $totalPaid = (float) $invoice->payments()->where('status', 'success')->sum('amount');
+
+            if ($totalPaid < (float) $invoice->total_amount) {
+                return response()->json([
+                    'status'       => 'error',
+                    'message'      => 'Hóa đơn chưa được thanh toán đủ số tiền. Không thể đóng hóa đơn.',
+                    'total_amount' => $invoice->total_amount,
+                    'paid_amount'  => $totalPaid,
+                    'remaining'    => round($invoice->total_amount - $totalPaid, 2),
+                ], 422);
+            }
+
+            if ($booking->status === 'checked_out' && $invoice->closed_at !== null) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Đã đóng hóa đơn và hoàn tất thủ tục Check-out cho khách.',
+                    'data'    => $invoice->fresh(['booking.room', 'booking.bookingRooms.room', 'items']),
+                ]);
+            }
+
+            abort_unless(
+                $booking->status === 'checked_in',
+                409,
+                'Đơn đặt phòng không ở trạng thái đang lưu trú.'
+            );
+
+            $rooms = $lifecycle->roomsForUpdate($booking);
+            abort_if(
+                $rooms->isEmpty() || $rooms->contains(fn ($room) => strtolower((string) $room->status) !== 'occupied'),
+                409,
+                'Trạng thái phòng đã thay đổi.'
+            );
+
+            $checkoutTime = !empty($validated['checkout_time'])
+                ? Carbon::parse($validated['checkout_time'])
+                : now();
+
+            $lifecycle->finalizeCheckout(
+                $booking,
+                $invoice,
+                $rooms,
+                $checkoutTime,
+                $request->user()?->id
+            );
+
             return response()->json([
-                'status'       => 'error',
-                'message'      => 'Hóa đơn chưa được thanh toán đủ số tiền. Không thể đóng hóa đơn.',
-                'total_amount' => $invoice->total_amount,
-                'paid_amount'  => $totalPaid,
-                'remaining'    => round($invoice->total_amount - $totalPaid, 2),
-            ], 422);
-        }
-
-        DB::transaction(function () use ($invoice) {
-            // Đánh dấu các đơn dịch vụ liên quan là đã thanh toán
-            $invoice->booking->serviceOrders()
-                ->where('charge_to_room', true)
-                ->update(['is_paid' => true]);
-
-            // Cập nhật trạng thái booking sang checked_out
-            $invoice->booking->update(['status' => 'checked_out']);
-
-            // Cập nhật các phòng sang dirty (chờ buồng phòng dọn dẹp)
-            if ($invoice->booking->bookingRooms()->exists()) {
-                foreach ($invoice->booking->bookingRooms as $br) {
-                    $br->update(['status' => 'CHECKED_OUT']);
-                    if ($br->room) {
-                        $br->room->update(['status' => 'dirty']);
-                    }
-                }
-            }
-            if ($invoice->booking->room) {
-                $invoice->booking->room->update(['status' => 'dirty']);
-            }
-
-            // Cập nhật trạng thái hóa đơn sang paid / closed
-            $invoice->update([
-                'status'    => 'paid',
-                'paid_at'   => $invoice->paid_at ?? now(),
-                'closed_at' => now(),
+                'status'  => 'success',
+                'message' => 'Đã đóng hóa đơn và hoàn tất thủ tục Check-out cho khách.',
+                'data'    => $invoice->fresh(['booking.room', 'booking.bookingRooms.room', 'items']),
             ]);
         });
-
-        return response()->json([
-            'status'  => 'success',
-            'message' => 'Đã đóng hóa đơn và hoàn tất thủ tục Check-out cho khách.',
-            'data'    => $invoice->fresh(['booking.room', 'booking.bookingRooms.room', 'items']),
-        ]);
     }
 
     /**
@@ -288,9 +383,10 @@ class InvoiceController extends Controller
             'items',
         ]);
 
-        $user = $request->user('sanctum') ?? $request->user();
-        if ($user && $user->isGuest()) {
-            $query->whereHas('booking', fn ($bq) => $bq->where('user_id', $user->id));
+        $user = $request->user();
+        abort_if(!$user, 401, 'Chưa xác thực.');
+        if ($user->isGuest()) {
+            $query->whereHas('booking', fn ($bq) => $bq->whereNotNull('user_id')->where('user_id', $user->id));
         }
 
         if ($request->filled('status') && $request->query('status') !== 'all') {
@@ -350,13 +446,7 @@ class InvoiceController extends Controller
             ], 404);
         }
 
-        $user = $request->user('sanctum') ?? $request->user();
-        if ($user && $user->isGuest() && $invoice->booking && $invoice->booking->user_id !== null && $invoice->booking->user_id !== $user->id) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Truy cập bị từ chối: Bạn không có quyền xem hóa đơn này.'
-            ], 403);
-        }
+        Gate::authorize('view', $invoice);
 
         $invoice->booking_code = $invoice->booking?->booking_code;
         $invoice->guest_name = $invoice->booking?->guest_name;

@@ -8,19 +8,28 @@ use App\Models\Room;
 use App\Models\RoomNight;
 use App\Models\Service;
 use App\Models\ServiceOrder;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class KhangServiceAndBillingTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected User $receptionist;
+    protected User $serviceStaff;
+    protected User $billing;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->seed();
+        $this->receptionist = User::where('role', 'receptionist')->firstOrFail();
+        $this->serviceStaff = User::where('role', 'service_staff')->firstOrFail();
+        $this->billing = User::where('role', 'billing')->firstOrFail();
     }
 
     public function test_can_get_services_list()
@@ -53,6 +62,7 @@ class KhangServiceAndBillingTest extends TestCase
         ];
 
         // 1. Tạo đơn dịch vụ
+        Sanctum::actingAs($this->receptionist);
         $createResponse = $this->postJson('/api/service-orders', $orderPayload);
         $createResponse->assertStatus(201)
             ->assertJsonStructure(['status', 'message', 'data'])
@@ -62,6 +72,7 @@ class KhangServiceAndBillingTest extends TestCase
         $orderId = $createResponse->json('data.id');
 
         // 2. Cập nhật trạng thái sang delivered
+        Sanctum::actingAs($this->serviceStaff);
         $updateResponse = $this->patchJson("/api/service-orders/{$orderId}/status", [
             'status' => 'delivered'
         ]);
@@ -71,6 +82,7 @@ class KhangServiceAndBillingTest extends TestCase
 
     public function test_late_checkout_calculation()
     {
+        Sanctum::actingAs($this->billing);
         $booking = Booking::first();
 
         // Giả lập trả phòng lúc 14:00 (trễ trong khung 12:30 - 15:00 -> 30%)
@@ -92,17 +104,21 @@ class KhangServiceAndBillingTest extends TestCase
         $booking = Booking::first();
         $pho = Service::where('name', 'Phở Bò Đặc Biệt')->first();
         $checkoutTime = $booking->check_out_date->toDateString() . ' 14:00:00';
+        $this->travelTo(Carbon::parse($checkoutTime));
 
         // 1. Khách gọi 1 tô phở ghi nợ vào phòng
-        $this->postJson('/api/service-orders', [
+        Sanctum::actingAs($this->receptionist);
+        $phoOrderId = $this->postJson('/api/service-orders', [
             'booking_id' => $booking->id,
             'charge_to_room' => true,
             'items' => [
                 ['service_id' => $pho->id, 'quantity' => 1] // 75,000
             ]
-        ])->assertStatus(201);
+        ])->assertStatus(201)->json('data.id');
+        ServiceOrder::whereKey($phoOrderId)->update(['status' => 'delivered']);
 
         // 2. Preview hóa đơn
+        Sanctum::actingAs($this->billing);
         $query = http_build_query(['checkout_time' => $checkoutTime, 'other_surcharges' => 35000]);
         $preview = $this->getJson("/api/bookings/{$booking->id}/invoice/preview?{$query}");
         $preview->assertStatus(200)
@@ -149,6 +165,7 @@ class KhangServiceAndBillingTest extends TestCase
      */
     public function test_service_order_with_booking_room_id_and_items_storage()
     {
+        Sanctum::actingAs($this->receptionist);
         $booking = Booking::first();
         $bookingRoom = BookingRoom::where('booking_id', $booking->id)->first();
         $pho = Service::where('name', 'Phở Bò Đặc Biệt')->first();
@@ -196,6 +213,8 @@ class KhangServiceAndBillingTest extends TestCase
     {
         $room1 = Room::where('room_number', '101')->first();
         $room2 = Room::where('room_number', '102')->first();
+        $room1->update(['status' => 'occupied']);
+        $room2->update(['status' => 'occupied']);
 
         // 1. Tạo booking 2 phòng trong 2 đêm (2026-12-01 đến 2026-12-03)
         $booking = Booking::create([
@@ -204,9 +223,11 @@ class KhangServiceAndBillingTest extends TestCase
             'guest_phone'       => '0912345678',
             'check_in_date'     => '2026-12-01',
             'check_out_date'    => '2026-12-03',
-            'total_room_amount' => 2600000, // (800k x 2) + (500k x 2) = 1.6m + 1.0m = 2.6m
-            'deposit_amount'    => 1000000,
-            'status'            => 'checked_in',
+            'total_room_amount'   => 2600000, // (800k x 2) + (500k x 2) = 1.6m + 1.0m = 2.6m
+            'deposit_amount'      => 1000000,
+            'deposit_paid_amount' => 1000000,
+            'deposit_received_at' => now(),
+            'status'              => 'checked_in',
         ]);
 
         // Phòng 1 (101): 800k / đêm
@@ -236,17 +257,20 @@ class KhangServiceAndBillingTest extends TestCase
         RoomNight::create(['booking_room_id' => $br2->id, 'room_id' => $room2->id, 'stay_date' => '2026-12-02', 'rate' => 500000, 'price' => 500000]);
 
         // 2. Khách ở phòng 2 (102) gọi 2 lon Coca Cola
+        Sanctum::actingAs($this->receptionist);
         $coca = Service::where('name', 'Coca Cola (Lon)')->first();
-        $this->postJson('/api/service-orders', [
+        $cocaOrderId = $this->postJson('/api/service-orders', [
             'booking_id'      => $booking->id,
             'booking_room_id' => $br2->id,
             'charge_to_room'  => true,
             'items'           => [
                 ['service_id' => $coca->id, 'quantity' => 2], // 25k x 2 = 50k
             ],
-        ])->assertStatus(201);
+        ])->assertStatus(201)->json('data.id');
+        ServiceOrder::whereKey($cocaOrderId)->update(['status' => 'delivered']);
 
         // 3. Tạo hóa đơn cho booking (trả phòng trễ lúc 14:00 ngày 2026-12-03)
+        Sanctum::actingAs($this->billing);
         // Nightly price của booking = 800k + 500k = 1,300,000. Late fee (30%) = 390,000.
         // Room charges = 2,600,000 (4 dòng room_nights: 800k + 800k + 500k + 500k).
         // Service charges = 50,000.
@@ -256,6 +280,7 @@ class KhangServiceAndBillingTest extends TestCase
         // Tax 8% = (3,040,000 - 1,000,000) * 0.08 = 163,200.
         // Total amount = 2,040,000 + 163,200 = 2,203,200.
         $checkoutTime = '2026-12-03 14:00:00';
+        $this->travelTo(Carbon::parse($checkoutTime));
         $invoiceRes = $this->postJson("/api/bookings/{$booking->id}/invoice", [
             'checkout_time' => $checkoutTime,
         ]);
@@ -314,8 +339,9 @@ class KhangServiceAndBillingTest extends TestCase
 
         // Thanh toán 1 phần (1,000,000)
         $this->postJson("/api/invoices/{$invoiceId}/pay", [
-            'amount'         => 1000000,
-            'payment_method' => 'cash',
+            'amount'           => 1000000,
+            'payment_method'   => 'cash',
+            'transaction_code' => 'TX-KHANG-PART-1',
         ])->assertStatus(200);
 
         // Vẫn phải bị chặn đóng hóa đơn
@@ -324,8 +350,9 @@ class KhangServiceAndBillingTest extends TestCase
 
         // Thanh toán nốt số tiền còn lại (1,203,200)
         $this->postJson("/api/invoices/{$invoiceId}/pay", [
-            'amount'         => 1203200,
-            'payment_method' => 'bank_transfer',
+            'amount'           => 1203200,
+            'payment_method'   => 'bank_transfer',
+            'transaction_code' => 'TX-KHANG-PART-2',
         ])->assertStatus(200);
 
         // Bây giờ đã thanh toán đủ -> Đóng hóa đơn thành công

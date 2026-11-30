@@ -18,7 +18,7 @@ class RoomRate extends Model
     ];
 
     protected $casts = [
-        'stay_date' => 'date',
+        'stay_date' => 'date:Y-m-d',
         'rate'      => 'decimal:2',
     ];
 

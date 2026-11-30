@@ -1,10 +1,5 @@
-/**
- * Hotel Reservation System - Billing & Invoices Stylesheet
- * File: HotelReservation/frontend/staff/css/billing.css
- * Author: Pham Quang Duy (Staff Frontend Lead)
- */
+/* Billing & Invoices — Moss & Warm Ivory Tokens */
 
-/* ── INVOICE SUMMARY CARDS ── */
 .billing-summary-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -16,14 +11,14 @@
   flex-direction: column;
   padding: 16px 20px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-soft);
+  border: var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 .billing-stat span {
   font-family: var(--font-display);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 .billing-stat strong {
@@ -32,12 +27,11 @@
   color: var(--color-ink);
   margin: 6px 0 2px;
 }
-.billing-stat small { font-size: 11px; color: var(--text-secondary); }
-.billing-stat.stat-paid strong   { color: #059669; }
-.billing-stat.stat-unpaid strong { color: #d97706; }
-.billing-stat.stat-revenue strong{ color: var(--color-ink); font-size: 18px; }
+.billing-stat small { font-size: 12px; color: var(--text-secondary); }
+.billing-stat.stat-paid strong { color: var(--color-success); }
+.billing-stat.stat-unpaid strong { color: var(--color-warning); }
+.billing-stat.stat-revenue strong { color: var(--color-ink); font-size: 20px; }
 
-/* ── FILTER BAR ── */
 .billing-filter-bar {
   display: flex;
   align-items: center;
@@ -46,64 +40,59 @@
   flex-wrap: wrap;
 }
 .billing-select {
+  min-height: 40px;
   padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  background: #ffffff;
+  border: var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
   font-family: var(--font-body);
-  font-size: 12px;
-  color: var(--color-ink);
+  font-size: 13px;
+  color: var(--text-primary);
 }
 
-/* ── INVOICE TABLE ── */
 .invoice-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
   min-width: 720px;
 }
 .invoice-table th {
-  padding: 10px 14px;
+  padding: 12px 14px;
   text-align: left;
   font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  border-bottom: 2px solid var(--color-border);
-  background: #f9fafb;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: var(--border-strong);
+  background: var(--color-soft);
 }
 .invoice-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: var(--border);
   vertical-align: middle;
-  color: var(--color-ink);
+  color: var(--text-primary);
 }
 .invoice-table tr:hover td {
-  background: #f8fafc;
+  background: var(--color-background);
 }
 .invoice-code {
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--color-ink);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: 13px;
 }
 
-/* Payment Status Badge */
 .pay-badge {
   display: inline-block;
-  padding: 3px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  border-radius: 2px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
 }
-.pay-badge.paid   { background: #d1fae5; color: #065f46; }
-.pay-badge.unpaid { background: #fef3c7; color: #92400e; }
-.pay-badge.closed { background: #e0e7ff; color: #3730a3; }
+.pay-badge.paid { background: var(--color-success-soft); color: var(--color-success); }
+.pay-badge.unpaid { background: var(--color-warning-soft); color: var(--color-warning); }
+.pay-badge.closed { background: var(--color-info-soft); color: var(--color-info); }
 
-/* Invoice Detail Side Panel */
 .invoice-detail-panel {
   position: fixed;
   top: 0;
@@ -111,23 +100,21 @@
   width: 420px;
   height: 100vh;
   background: var(--color-surface);
-  border-left: 1px solid var(--color-border);
-  box-shadow: -4px 0 24px rgb(0 0 0 / 12%);
+  border-left: var(--border);
+  box-shadow: var(--shadow-lg);
   z-index: 300;
   display: flex;
   flex-direction: column;
-  transition: right 240ms ease;
+  transition: right 240ms var(--ease-ui);
   overflow-y: auto;
 }
-.invoice-detail-panel.is-open {
-  right: 0;
-}
+.invoice-detail-panel.is-open { right: 0; }
 .inv-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border);
   position: sticky;
   top: 0;
   background: var(--color-surface);
@@ -137,18 +124,15 @@
   font-family: var(--font-display);
   font-size: 16px;
   margin: 0;
-  color: var(--color-ink);
+  color: var(--text-primary);
 }
-.inv-panel-body {
-  padding: 20px 24px;
-  flex-grow: 1;
-}
+.inv-panel-body { padding: 20px 24px; flex-grow: 1; }
 .inv-breakdown-row {
   display: flex;
   justify-content: space-between;
   padding: 8px 0;
   font-size: 13px;
-  border-bottom: 1px dashed #f1f5f9;
+  border-bottom: 1px dashed var(--color-border);
 }
 .inv-breakdown-row:last-child { border-bottom: none; }
 .inv-total-row {
@@ -163,31 +147,34 @@
 }
 .inv-panel-actions {
   padding: 16px 24px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border);
   display: flex;
   flex-direction: column;
   gap: 10px;
+  background: var(--color-background);
 }
 .inv-payment-select {
   width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--color-border);
-  background: #ffffff;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
   font-family: var(--font-body);
   font-size: 13px;
-  color: var(--color-ink);
+  color: var(--text-primary);
 }
 .panel-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 25%);
+  background: rgb(31 36 33 / 28%);
   z-index: 290;
 }
 
 @media (max-width: 900px) {
-  .billing-summary-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .billing-summary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .billing-summary-row { grid-template-columns: 1fr; }
+  .billing-summary-row { grid-template-columns: minmax(0, 1fr); }
   .invoice-detail-panel { width: 100%; right: -100%; }
 }

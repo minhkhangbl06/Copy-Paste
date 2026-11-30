@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\Invoice;
+use App\Models\RoomNight;
 use Carbon\Carbon;
 
 class InvoiceCalculationService
@@ -16,11 +18,10 @@ class InvoiceCalculationService
      * Hỗ trợ cả multi-room (booking_rooms + room_nights) và single-room.
      */
     public function calculateBookingCharges(
-        Booking $booking, 
-        ?Carbon $checkoutTime = null, 
+        Booking $booking,
+        ?Carbon $checkoutTime = null,
         float $otherSurcharges = 0.0,
-        float $taxRate = 0.08,
-        bool $requireConfirmedDeposit = false // Thuế VAT mặc định 8%
+        float $taxRate = 0.08 // Thuế VAT mặc định 8%
     ): array {
         $invoiceItems = [];
 
@@ -60,7 +61,13 @@ class InvoiceCalculationService
                 if ($hasNights) {
                     $nights = $br->relationLoaded('roomNights') ? $br->roomNights : $br->roomNights()->get();
                     foreach ($nights as $rn) {
-                        $price = (float) ($rn->price ?? $rn->rate);
+                        $price = $rn instanceof RoomNight
+                            ? $rn->effectiveRate()
+                            : (float) (RoomNight::resolveCanonicalRate(
+                                $rn->rate_applied ?? null,
+                                $rn->price ?? null,
+                                $rn->rate ?? null
+                            ) ?? 0.0);
                         $roomCharges += $price;
 
                         $stayDate = Carbon::parse($rn->stay_date)->format('d/m/Y');
@@ -141,6 +148,7 @@ class InvoiceCalculationService
             $orderTotal = $isObj ? (float) $order->total_amount : (float) ($order['total_amount'] ?? 0);
             $serviceCharges += $orderTotal;
 
+            $orderId = $isObj ? ($order->id ?? null) : ($order['id'] ?? null);
             $bookingRoomId = $isObj ? ($order->booking_room_id ?? null) : ($order['booking_room_id'] ?? null);
             $orderRoomId = $isObj ? ($order->room_id ?? null) : ($order['room_id'] ?? null);
             $orderCode = $isObj ? ($order->order_code ?? '') : ($order['order_code'] ?? '');
@@ -154,6 +162,7 @@ class InvoiceCalculationService
                 $roomNum = $booking->room->room_number;
             }
 
+            $itemsSum = 0.0;
             $items = $isObj ? ($order->items ?? []) : ($order['items'] ?? []);
             foreach ($items as $item) {
                 $isItemObj = is_object($item);
@@ -165,15 +174,33 @@ class InvoiceCalculationService
                 $amt = (float) ($isItemObj 
                     ? ($item->amount ?: ($item->subtotal ?: ($qty * $unitPrice))) 
                     : ($item['amount'] ?? ($item['subtotal'] ?? ($qty * $unitPrice))));
+                $itemsSum += $amt;
 
                 $invoiceItems[] = [
                     'item_type'       => 'service',
                     'booking_room_id' => $bookingRoomId,
                     'room_id'         => $orderRoomId,
+                    'reference_id'    => $orderId,
+                    'reference_type'  => $orderId ? 'service_order' : null,
                     'description'     => "Dịch vụ: {$serviceName} (Phòng {$roomNum})" . ($orderCode ? " - {$orderCode}" : ""),
                     'quantity'        => $qty,
                     'unit_price'      => $unitPrice,
                     'amount'          => $amt,
+                ];
+            }
+
+            $delta = round($orderTotal - $itemsSum, 2);
+            if (abs($delta) >= 0.01) {
+                $invoiceItems[] = [
+                    'item_type'       => 'service',
+                    'booking_room_id' => $bookingRoomId,
+                    'room_id'         => $orderRoomId,
+                    'reference_id'    => $orderId,
+                    'reference_type'  => $orderId ? 'service_order' : null,
+                    'description'     => "Điều chỉnh dịch vụ (Phòng {$roomNum})" . ($orderCode ? " - {$orderCode}" : ""),
+                    'quantity'        => 1,
+                    'unit_price'      => $delta,
+                    'amount'          => $delta,
                 ];
             }
         }
@@ -222,10 +249,8 @@ class InvoiceCalculationService
             ];
         }
 
-        // 6. Tiền cọc đã cọc trước
-        $depositDeducted = $requireConfirmedDeposit && $hasBookingRooms && !$booking->deposit_received_at
-            ? 0.0
-            : (float) $booking->deposit_amount;
+        // 6. Tiền cọc đã xác nhận thực nhận
+        $depositDeducted = $booking->confirmedDepositAmount();
 
         // 7. Tạm tính trước thuế
         $subtotal = $roomCharges + $serviceCharges + $lateCheckoutFee + $otherSurcharges - $discount;
@@ -259,7 +284,73 @@ class InvoiceCalculationService
             ],
             'late_checkout_detail' => $lateCheck,
             'unpaid_service_orders' => $unpaidServiceOrders,
-            'invoice_items'        => $invoiceItems,
+            'invoice_items'         => $invoiceItems,
         ];
+    }
+
+    public function syncInvoiceItems(Invoice $invoice, array $invoiceItems): void
+    {
+        $invoice->items()->delete();
+
+        foreach ($invoiceItems as $itemData) {
+            $invoice->items()->create([
+                'booking_room_id' => $itemData['booking_room_id'] ?? null,
+                'room_id'         => $itemData['room_id'] ?? null,
+                'item_type'       => $itemData['item_type'],
+                'description'     => $itemData['description'],
+                'reference_id'    => $itemData['reference_id'] ?? null,
+                'reference_type'  => $itemData['reference_type'] ?? null,
+                'quantity'        => $itemData['quantity'],
+                'unit_price'      => $itemData['unit_price'],
+                'amount'          => $itemData['amount'],
+            ]);
+        }
+    }
+
+    /**
+     * Đồng bộ lại hóa đơn còn mở và chưa phát sinh thanh toán khi đơn dịch vụ của booking thay đổi.
+     */
+    public function syncUnpaidOpenInvoice(Booking $booking, Invoice $invoice): Invoice
+    {
+        if (
+            $invoice->closed_at !== null
+            || $invoice->status !== 'unpaid'
+            || $invoice->payments()->where('status', 'success')->exists()
+        ) {
+            return $invoice;
+        }
+
+        $booking->load([
+            'room',
+            'bookingRooms.room',
+            'bookingRooms.roomNights',
+            'serviceOrders.items.service',
+        ]);
+
+        $checkoutTime = $invoice->quoted_checkout_at
+            ? Carbon::parse($invoice->quoted_checkout_at)
+            : now();
+
+        $calc = $this->calculateBookingCharges(
+            $booking,
+            $checkoutTime,
+            (float) $invoice->other_surcharges
+        );
+        $charges = $calc['charges'];
+
+        $invoice->update([
+            'room_charges'      => $charges['room_charges'],
+            'service_charges'   => $charges['service_charges'],
+            'late_checkout_fee' => $charges['late_checkout_fee'],
+            'other_surcharges'  => $charges['other_surcharges'],
+            'deposit_deducted'  => $charges['deposit_deducted'],
+            'tax_amount'        => $charges['tax_amount'],
+            'total_amount'      => $charges['total_amount'],
+            'status'            => $charges['total_amount'] <= 0 ? 'paid' : 'unpaid',
+        ]);
+
+        $this->syncInvoiceItems($invoice, $calc['invoice_items']);
+
+        return $invoice->fresh(['items', 'payments']);
     }
 }

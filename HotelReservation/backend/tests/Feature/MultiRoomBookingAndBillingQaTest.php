@@ -30,6 +30,7 @@ class MultiRoomBookingAndBillingQaTest extends TestCase
     public function test_booking_two_rooms_for_two_nights_creates_one_booking_two_rooms_four_nights_and_one_invoice(): void
     {
         $guest = User::factory()->create(['role' => 'guest']);
+        $receptionist = User::factory()->create(['role' => 'receptionist']);
         $billing = User::factory()->create(['role' => 'billing']);
         $room1 = $this->createRoom('101', 500000);
         $room2 = $this->createRoom('102', 700000);
@@ -59,6 +60,9 @@ class MultiRoomBookingAndBillingQaTest extends TestCase
         $this->assertTrue(RoomNight::where('room_id', $room1->id)->whereDate('stay_date', '2026-11-11')->exists());
         $this->assertTrue(RoomNight::where('room_id', $room2->id)->whereDate('stay_date', '2026-11-10')->exists());
         $this->assertTrue(RoomNight::where('room_id', $room2->id)->whereDate('stay_date', '2026-11-11')->exists());
+
+        Sanctum::actingAs($receptionist);
+        $this->postJson("/api/staff/bookings/{$bookingId}/deposit")->assertOk();
 
         Sanctum::actingAs($billing);
 
@@ -229,6 +233,7 @@ class MultiRoomBookingAndBillingQaTest extends TestCase
             ->firstOrFail();
 
         Sanctum::actingAs($receptionist);
+        $this->postJson("/api/staff/bookings/{$bookingId}/deposit")->assertOk();
         $this->postJson("/api/bookings/{$bookingId}/check-in")->assertOk();
 
         // Gọi dịch vụ từ phòng thứ hai (302)
@@ -295,10 +300,7 @@ class MultiRoomBookingAndBillingQaTest extends TestCase
         $calculator = app(InvoiceCalculationService::class);
         $unconfirmedCalc = $calculator->calculateBookingCharges(
             Booking::with('bookingRooms.room')->findOrFail($staffId),
-            Carbon::parse('2026-11-12 11:00:00'),
-            0.0,
-            0.08,
-            true
+            Carbon::parse('2026-11-12 11:00:00')
         );
         $this->assertEquals(0.0, (float) $unconfirmedCalc['charges']['deposit_deducted']);
 
@@ -370,11 +372,14 @@ class MultiRoomBookingAndBillingQaTest extends TestCase
 
         // Đơn dịch vụ thanh toán riêng + thử gửi lại giao dịch thanh toán lần 2 -> chặn 422
         Sanctum::actingAs($receptionist);
+        $this->postJson("/api/staff/bookings/{$booking2Id}/deposit")->assertOk();
+        $this->postJson("/api/bookings/{$booking2Id}/check-in")->assertOk();
         $serviceOrderId = $this->postJson('/api/service-orders', [
             'booking_id' => $booking2Id,
             'items' => [['service_id' => $service->id, 'quantity' => 1]],
             'charge_to_room' => false,
         ])->assertCreated()->json('data.id');
+        \App\Models\ServiceOrder::whereKey($serviceOrderId)->update(['status' => 'delivered']);
 
         Sanctum::actingAs($billing);
         $this->postJson("/api/service-orders/{$serviceOrderId}/pay", [
@@ -398,6 +403,7 @@ class MultiRoomBookingAndBillingQaTest extends TestCase
         $this->postJson("/api/invoices/{$invoice2['id']}/pay", [
             'amount' => $partialAmount,
             'payment_method' => 'cash',
+            'transaction_code' => 'TX-QA-PART-1',
         ])->assertOk()
             ->assertJsonPath('data.invoice.status', 'partially_paid');
 
@@ -409,6 +415,7 @@ class MultiRoomBookingAndBillingQaTest extends TestCase
         $this->postJson("/api/invoices/{$invoice2['id']}/pay", [
             'amount' => round($total2 - $partialAmount, 2),
             'payment_method' => 'credit_card',
+            'transaction_code' => 'TX-QA-PART-2',
         ])->assertOk()
             ->assertJsonPath('data.invoice.status', 'paid');
 

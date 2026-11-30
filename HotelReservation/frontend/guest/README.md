@@ -34,21 +34,20 @@ gửi đến API, không lưu. Bearer token và thời hạn theo server nằm t
 
 ## Đặt nhiều phòng và xem lại
 
-API hiện tại tạo một booking riêng cho từng phòng dù nhận nhiều `room_ids` trong
-cùng request. Frontend xử lý toàn bộ mảng kết quả, giữ nguyên các ID/mã booking do
-server cấp và hiển thị cùng nhau như một lượt đặt; không tự tạo mã booking giả.
-Nếu server trả một booking có `booking_rooms`, frontend cũng đọc phân phòng đó.
+API hiện tại tạo một booking chứa danh sách `booking_rooms` (cùng nhiều đêm trong
+`room_nights`) khi nhận nhiều `room_ids` trong cùng request. Frontend xử lý cả cấu
+trúc một booking có `booking_rooms` lẫn mảng kết quả, giữ nguyên ID/mã booking do
+server cấp; không tự tạo mã booking giả.
 
 Trang đặt phòng kiểm tra lại phòng trống qua API. Giá trước khi gửi là tạm tính
-theo giá cơ bản, chưa gồm phụ thu. Tổng tiền chính thức/cọc yêu cầu trên hóa đơn
-được lấy từ booking và hóa đơn server trả về.
+theo giá cơ bản, chưa gồm phụ thu cuối tuần. Tổng tiền chính thức/cọc yêu cầu trên
+hóa đơn được lấy từ booking và hóa đơn server trả về.
 
-Do API danh sách booking hiện chưa giới hạn theo tài khoản Guest, frontend không
-tải danh sách của toàn bộ khách. `bookingReceipts` chỉ lưu nhóm ID thật của các
-booking vừa tạo trong phiên đăng nhập; mỗi lần mở trang đều đọc lại dữ liệu qua API.
-Không lưu số tiền, trạng thái hoặc dữ liệu hóa đơn vào kho dữ liệu giả cục bộ.
-Danh sách này không phải lịch sử đầy đủ trên thiết bị khác hoặc sau khi đăng xuất.
-Receipt phục vụ điều hướng, không thay thế phân quyền ở server.
+Danh sách **Booking của tôi** tải trực tiếp từ `GET /bookings` theo tài khoản Guest
+đang đăng nhập (được backend giới hạn theo `user_id`), nên vẫn xem lại được đầy đủ
+sau khi đăng xuất/đăng nhập lại hoặc trên thiết bị khác. `bookingReceipts` trong
+`sessionStorage` chỉ dùng để gom nhóm điều hướng trong tab hiện tại, không lưu số
+tiền hoặc trạng thái giả cục bộ.
 
 ## Dịch vụ và hóa đơn
 
@@ -65,21 +64,17 @@ Hóa đơn đã phát hành đọc dòng `items` (bảng `invoice_items`); bản
 chung riêng, không tự dựng dòng hóa đơn theo giá phòng hiện tại. Nếu một hóa đơn
 không tải được thì không hiển thị tổng thiếu như thể đã tải đủ.
 
-## Giới hạn dữ liệu backend
+## Trạng thái dữ liệu backend
 
-- `main` cũ chưa trả `invoice_items`. Chi tiết theo phòng cần backend có cập nhật
-  của nhánh `Khang`, commit `20f191c5e112defeef71319e886461c8f0de78a9`. Frontend không
-  thay đổi hoặc tự gộp commit đó vào backend của nhóm.
-- Backend đã kiểm tra chưa trả xác nhận thu cọc (`deposit_status`,
-  `deposit_paid_amount`). Frontend hiển thị chưa có thông tin; không suy ra đã cọc
-  từ `deposit_amount`, trạng thái confirmed, hay số tiền API đang khấu trừ.
-  Khi server có các trường này, giao diện đọc và hiển thị trực tiếp.
-- Backend hiện khấu trừ `deposit_amount` khi tính hóa đơn; đây là chính sách/API
-  hiện tại, không phải chứng từ đã nhận cọc do frontend xác nhận.
-- Phân quyền sở hữu booking/hóa đơn và lịch sử Guest trên mọi thiết bị cần được
-  nhóm backend thực hiện. Không thể bảo đảm việc này chỉ bằng JavaScript.
-- Phục hồi mật khẩu, cập nhật hồ sơ và đánh giá chưa có API; frontend không báo
-  thành công giả. Hồ sơ hiển thị dữ liệu từ `/auth/me`.
+- Chi tiết hóa đơn theo phòng đọc từ `invoice_items` (hoá đơn chính thức và bảng kê tạm).
+- Backend chỉ khấu trừ `deposit_amount` khi khoản cọc đã được nhân viên xác nhận thực nhận
+  (`deposit_received_at`). Frontend hiển thị theo dữ liệu server trả về, không tự suy
+  đoán đã thu cọc từ `deposit_amount` hay trạng thái `confirmed`.
+- Phân quyền sở hữu booking/hóa đơn và lịch sử Guest theo tài khoản được backend thực
+  hiện bằng Sanctum + `BookingPolicy` / `InvoicePolicy`.
+- Đã gỡ giao diện phục hồi mật khẩu vì chưa có API hỗ trợ.
+- Cập nhật hồ sơ và đánh giá chưa có API; frontend không báo thành công giả.
+  Hồ sơ hiển thị dữ liệu từ `/auth/me`.
 
 ## Kiểm tra
 

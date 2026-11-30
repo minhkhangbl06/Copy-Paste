@@ -80,4 +80,21 @@ class User extends Authenticatable
     {
         return strtolower($this->role ?? 'guest') === 'guest';
     }
+
+    public function isActive(): bool
+    {
+        return strtoupper((string) ($this->status ?? 'ACTIVE')) === 'ACTIVE';
+    }
+
+    protected static function booted(): void
+    {
+        static::updated(function (self $user): void {
+            if ($user->wasChanged('status') && !$user->isActive()) {
+                $user->tokens()->delete();
+                if (function_exists('auth')) {
+                    auth()->forgetGuards();
+                }
+            }
+        });
+    }
 }

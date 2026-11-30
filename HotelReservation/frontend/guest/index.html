@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=Roboto:wght@400;500;600;700&amp;display=swap"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap"
     />
     <link rel="stylesheet" href="assets/css/global.css" />
     <link rel="stylesheet" href="assets/css/home.css" />
@@ -30,31 +30,32 @@
     <header id="site-header" class="site-header" data-layout="header"></header>
     <main id="main">
       <section id="trang-chu" class="hero" aria-labelledby="hero-title">
-        <figure class="hero-visual">
-          <img
-            src="assets/images/khach-san-da-lat.jpg"
-            alt="Minh họa không gian phòng nghỉ với giường đôi và cửa sổ vòm"
-            width="800"
-            height="680"
-          />
-        </figure>
         <div class="container hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow">CHÀO MỪNG ĐẾN COPY PASTE HOTEL</p>
-            <h1 id="hero-title">
-              Một kỳ nghỉ<br />thoải mái,<br /><em>bắt đầu từ đây.</em>
-            </h1>
+            <span class="hero-location">Copy Paste Hotel</span>
+            <h1 id="hero-title">Một kỳ nghỉ thật nhẹ nhàng</h1>
             <p class="hero-description">
-              Tìm một không gian vừa ý, dành thời gian cho những điều bạn yêu.
-              Kỳ nghỉ của bạn bắt đầu từ một lựa chọn thật nhẹ nhàng.
+              Chọn phòng phù hợp và chuẩn bị kỳ nghỉ cùng chúng tôi.
             </p>
-            <button type="button" class="button button-primary" data-focus-search>
-              Tìm phòng
-            </button>
+            <div class="hero-actions">
+              <button type="button" class="button button-primary" data-focus-search>
+                Tìm phòng
+              </button>
+              <a class="text-link" href="pages/rooms.html">Xem tất cả phòng</a>
+            </div>
             <p class="hero-caption">
-              Không gian để nghỉ ngơi. Thời gian để tận hưởng.
+              Đặt phòng trực tiếp, nhận phòng 14:00, trả phòng 12:00.
             </p>
           </div>
+          <figure class="hero-visual">
+            <img
+              id="hero-image"
+              src="assets/images/khach-san-da-lat.jpg"
+              alt="Không gian nghỉ ngơi tại Copy Paste Hotel"
+              width="800"
+              height="680"
+            />
+          </figure>
         </div>
       </section>
       <section
@@ -65,10 +66,9 @@
         <div class="search-panel">
           <div class="section-heading search-heading">
             <div>
-              <p class="eyebrow">LÊN KẾ HOẠCH KỲ NGHỈ</p>
-              <h2 id="search-title" tabindex="-1">Bạn muốn nghỉ khi nào?</h2>
+              <h2 id="search-title" tabindex="-1">Bạn muốn nghỉ khi nào</h2>
             </div>
-            <p>Chọn thời gian và không gian phù hợp.</p>
+            <p>Chọn ngày và số khách để kiểm tra phòng trống.</p>
           </div>
           <form id="search-form" class="room-search-form" action="pages/rooms.html" method="get" aria-labelledby="search-title" novalidate>
             <div class="search-fields">
@@ -116,12 +116,10 @@
         <div class="container">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">KHÔNG GIAN NGHỈ NGƠI</p>
-              <h2 id="rooms-title">Chọn không gian phù hợp với bạn</h2>
+              <h2 id="rooms-title">Các hạng phòng</h2>
             </div>
             <a class="rooms-view-all text-link" href="pages/rooms.html"
-              ><span class="text-link-label">Xem tất cả</span
-              ><span class="text-link-arrow" aria-hidden="true">↗</span></a
+              ><span class="text-link-label">Xem tất cả phòng</span></a
             >
           </div>
           <div class="room-grid" data-home-rooms><p role="status">Đang tải danh mục phòng…</p></div>
@@ -133,32 +131,24 @@
       >
         <div class="container services-layout">
           <div>
-            <p class="eyebrow">THÊM CHÚT THẢNH THƠI</p>
-            <h2 id="services-title">Chăm chút cho<br />kỳ nghỉ của bạn.</h2>
+            <h2 id="services-title">Dịch vụ trong kỳ lưu trú</h2>
             <p class="services-intro">
-              Những dịch vụ hỗ trợ trong hành trình lưu trú.
+              Đặt món ăn, đồ uống phục vụ tận phòng và theo dõi đơn dịch vụ ngay trong thời gian lưu trú.
             </p>
           </div>
           <div class="service-list">
             <a class="service-link" href="pages/food-menu.html">
               <span class="service-number" aria-hidden="true">01</span>
               <div>
-                <h3>Ăn uống</h3>
+                <h3>Gọi món ăn &amp; đồ uống</h3>
                 <p>Lựa chọn món ăn và đồ uống theo nhu cầu trong thời gian lưu trú.</p>
               </div>
             </a>
-            <a class="service-link" href="pages/services.html?service=laundry">
+            <a class="service-link" href="pages/service-history.html">
               <span class="service-number" aria-hidden="true">02</span>
               <div>
-                <h3>Giặt ủi</h3>
-                <p>Thêm tiện lợi cho những ngày lưu trú.</p>
-              </div>
-            </a>
-            <a class="service-link" href="pages/services.html?service=housekeeping">
-              <span class="service-number" aria-hidden="true">03</span>
-              <div>
-                <h3>Dọn phòng</h3>
-                <p>Yêu cầu nhân viên dọn phòng trong thời gian lưu trú.</p>
+                <h3>Lịch sử dịch vụ phòng</h3>
+                <p>Theo dõi trạng thái đơn món đã gọi và chi phí ghi nhận theo phòng.</p>
               </div>
             </a>
           </div>
@@ -170,11 +160,15 @@
         aria-labelledby="about-title"
       >
         <div class="container about-layout">
-          <p class="eyebrow">VỀ COPY PASTE HOTEL</p>
           <div>
             <h2 id="about-title">
-              Từng bước nhẹ nhàng,<br />cho một hành trình thoải mái.
+              Trải nghiệm đặt phòng gọn gàng từ lúc tìm đến khi trả phòng
             </h2>
+            <button class="text-link" type="button" data-focus-search
+              ><span class="text-link-label">Tìm phòng ngay</span></button
+            >
+          </div>
+          <div class="about-copy">
             <p>
               Khám phá không gian nghỉ ngơi phù hợp và chuẩn bị cho hành trình
               của bạn cùng Copy Paste Hotel.
@@ -183,10 +177,6 @@
               Từ tìm phòng, đặt phòng đến theo dõi lưu trú, mỗi bước đều hướng
               đến một trải nghiệm thuận tiện và thoải mái.
             </p>
-            <button class="text-link" type="button" data-focus-search
-              ><span class="text-link-label">Bắt đầu từ việc tìm phòng</span
-              ><span class="text-link-arrow" aria-hidden="true">↗</span></button
-            >
           </div>
         </div>
       </section>
