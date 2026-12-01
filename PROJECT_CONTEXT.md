@@ -1,6 +1,6 @@
 # Project context — Hotel Reservation & Guest Service Management
 
-Hiện trạng được đối chiếu với mã đang có trong workspace ngày 01/12/2026, gồm các thay đổi local sau snapshot HotelUpdate `7c9e9280dc64d5d8e0e796f8b6af3d58bbb72b1e`. Không coi mã local, nhánh đã push và bản CI là cùng một phiên bản. Nghiệm thu thủ công và kết quả test được ghi riêng bên dưới theo phạm vi; lần cập nhật tài liệu này không chạy lại test/server/migration/seed hoặc kiểm toán database runtime.
+Hiện trạng được đối chiếu với mã đang có trong workspace ngày 01/12/2026, gồm các thay đổi local sau snapshot HotelUpdate `7c9e9280dc64d5d8e0e796f8b6af3d58bbb72b1e`. Khi bàn giao phải phân biệt mã local, nhánh đã push và bản CI theo commit tương ứng. Nghiệm thu thủ công và kết quả test được ghi riêng bên dưới theo phạm vi; lần cập nhật tài liệu này không chạy lại test/server/migration/seed hoặc kiểm toán database runtime.
 
 [README.md](README.md) là hướng dẫn cài/chạy, seed, test và bảng kết quả được báo cáo. [API.md](API.md) là tham chiếu endpoint/quyền/payload/ràng buộc và checklist public; không duy trì một bảng API thứ hai trong context này.
 
@@ -107,10 +107,11 @@ Các mốc nghiệm thu phải được phân biệt:
 - **01/12 — các chỉnh giao diện gần đây:** người dùng đã xem qua checkbox tiện nghi và bố trí nhóm nút vừa sửa. Đây không phải xác nhận toàn bộ các luồng đã được kiểm thử lại sau mọi thay đổi.
 - **01/12 — đợt kiểm thử lại toàn bộ, Đợt 1 đã đạt theo người dùng:** đăng ký hợp lệ, validation email/mật khẩu, đăng nhập đúng/sai, đăng xuất và tải lại, menu đúng vai trò Staff, yêu cầu đăng nhập khi vào Staff trực tiếp, chặn vai trò không đủ quyền ở Quản lý phòng/Danh mục dịch vụ, menu mobile/điều hướng và gỡ liên kết quên mật khẩu. Người dùng chấp nhận trang dịch vụ Guest yêu cầu đăng nhập. Các đợt 2–8 của lần kiểm thử lại đang chờ báo cáo; chưa chốt hoàn thành phiên bản cuối.
 
-Kết quả tự động dưới đây là lịch sử kiểm tra theo từng bản sửa, **không phải một lần chạy toàn bộ trên mã hiện tại**:
+Kết quả tự động dưới đây gồm lịch sử theo từng bản sửa và lần chạy đầy đủ tại local trước push ngày 01/12. Không coi kết quả của phiên bản cũ là kiểm chứng cho phiên bản mới:
 
 | Phạm vi | Kết quả đã ghi nhận | Giới hạn |
 | --- | --- | --- |
+| Local trước push ngày 01/12 | Backend 188 tests / 2.336 assertions và frontend Guest+Staff 66/66 đạt | Chạy trước khi merge tài liệu/CI từ remote; merge không đổi mã ứng dụng/test. Browser test dùng API mock, không thay nghiệm thu demo. |
 | Worker trước các thay đổi local gần đây | Backend 185 tests / 2.290 assertions; frontend 57/57 | Kết quả bàn giao cũ, không dùng làm số test hiện tại. |
 | CI của PR #44, run `46541573808` | Backend 185 / 2.290, coverage 89,7%; Guest 30, Staff 27; API Playwright 2 đạt | Bản integration đã push có sửa workflow; không gồm toàn bộ thay đổi local sau đó. Không phải lần kiểm tra lại CI trong task docs này. |
 | Backend sau bổ sung lịch sử dịch vụ Guest | 188 tests / 2.336 assertions đạt | SQLite memory; có test sở hữu/quyền và luồng dịch vụ/checkout, không phải browser nối backend demo. |
@@ -119,9 +120,9 @@ Kết quả tự động dưới đây là lịch sử kiểm tra theo từng b�
 | Staff sau checkbox tiện nghi | 28/28 đạt | Nhóm test Staff riêng; có chọn/lưu/giữ dữ liệu khi lỗi và mobile. |
 | Quản lý phòng + danh mục dịch vụ sau căn nút | 6/6 browser tests đạt | Có kiểm tra căn trái/khoảng cách, thao tác và mobile; API giả lập. |
 
-Không cộng các hàng thành một tổng test hoặc suy ra full suite vừa chạy. Test tự động và lần xem giao diện không thay thế nghiệm thu nghiệp vụ cuối cùng.
+Không cộng các hàng lịch sử thành một tổng test. Lần chạy full mới nhất là hàng Local trước push ngày 01/12. Test tự động và lần xem giao diện không thay thế nghiệm thu nghiệp vụ cuối cùng.
 
-**CI local và bản đã push:** file `.github/workflows/laravel-tests.yml` trong workspace hiện vẫn là bản cũ chạy frontend trước npm ci, thiếu bước chuẩn bị Chromium/TEMP; bản integration đã push cho PR #44 đã sửa thứ tự cài dependency, cài Chromium và export TEMP. Khi chuẩn bị nhánh/PR mới cần đối chiếu, giữ bản workflow đúng; không ghi đè bằng workflow local cũ hoặc coi CI trước chứng minh bản local mới đạt.
+**Đồng bộ trước push:** đã merge lịch sử `origin/HotelUpdate` vào nhánh local, giữ tài liệu nhóm/Docker và workflow integration đã sửa: npm ci, cài Chromium và export TEMP trước frontend tests. Xung đột API.md/README Guest được giải quyết bằng contract hiện tại, giữ phần hướng dẫn tham khảo bổ sung. CI đạt của PR #44 là bằng chứng cho commit cũ; commit mới cần kết quả CI riêng. Merge không thay mã ứng dụng, test, database demo hoặc ảnh upload.
 
 Chưa kiểm chứng E2E tự động liên tục browser→Laravel trên mã cuối, simultaneous nhiều connection/row locks MySQL/SQL Server, deadlock/timeout thực, tải lớn, browser khác, Google Fonts ngoài mạng/screen reader thực, audit legacy độc lập, clean install/deploy. Danh sách quản trị và Reports còn tải dữ liệu vào bộ nhớ, chưa phân trang/tối ưu cho dữ liệu lớn. Các việc UI nêu trên đã triển khai, nhưng toàn bộ desktop/mobile và nghiệp vụ vẫn cần nghiệm thu lại theo kế hoạch; không còn ghi chúng là chưa triển khai.
 

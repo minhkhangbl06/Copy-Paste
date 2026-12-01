@@ -1,0 +1,59 @@
+services:
+  app:
+    build:
+      context: ./HotelReservation/backend
+      dockerfile: Dockerfile
+    container_name: hotel_app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: HotelReservation
+      APP_ENV: local
+      APP_KEY: base64:XG8o0UjIqm09+rN6E3y0Qx8f4d9b6p8i3k2e1m0u4k4=
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      LOG_CHANNEL: stack
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: hotel_db
+      DB_USERNAME: hotel_user
+      DB_PASSWORD: hotel_password
+      SESSION_DRIVER: database
+      QUEUE_CONNECTION: database
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - hotel_network
+
+  db:
+    image: mysql:8.0
+    container_name: hotel_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: hotel_db
+      MYSQL_USER: hotel_user
+      MYSQL_PASSWORD: hotel_password
+      MYSQL_ROOT_PASSWORD: root_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - hotel_network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  hotel_network:
+    driver: bridge

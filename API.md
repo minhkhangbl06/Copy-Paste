@@ -151,7 +151,7 @@ Server đọc giá từ danh mục và chốt vào món trong đơn; không nh�
 
 Xem [README — hướng dẫn kiểm thử](README.md#hướng-dẫn-kiểm-thử) cho các khối lệnh độc lập từ đúng thư mục. Backend full `php artisan test --compact` trong backend dùng SQLite memory theo phpunit.xml (Unit/Feature, không browser E2E). Frontend full từ root gồm cả Guest/Staff globs, cần `npm --prefix HotelReservation/backend/tests/Api ci`, cài Chromium và TEMP cho room/catalog browser tests trước. API Playwright cần DB SQLite temp mới/đường dẫn tuyệt đối, env testing/sqlite/DB_URL rỗng **trước** migrate --seed, server riêng 8081/reuseExistingServer=false. Không reuse DB demo/server 8000. Không có lần chạy API Playwright mới trong task docs.
 
-Workflow **trong workspace local hiện tại** vẫn chạy frontend trước npm ci và chưa chuẩn bị Chromium/TEMP. Bản integration đã push cho PR #44 đã sửa dependency/Chromium/TEMP và có CI đạt trên chính bản đó; chưa gồm các chỉnh local gần đây. Không dùng kết quả CI cũ để khẳng định bản hiện tại đã đạt. Chi tiết nguồn và phạm vi test ở [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#nghiệm-thu-kết-quả-được-báo-cáo-và-phần-chưa-kiểm-chứng).
+Workflow đã được đồng bộ từ bản integration của PR #44: cài dependency/Chromium và export TEMP trước test frontend. Trước lần push ngày 01/12, backend 188 tests / 2.336 assertions và frontend Guest+Staff 66/66 đạt tại local. Đây không phải kết quả CI của commit mới; CI PR #44 trước đó thuộc phiên bản cũ, không thay thế kiểm tra bản mới. Chi tiết nguồn và phạm vi test ở [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#nghiệm-thu-kết-quả-được-báo-cáo-và-phần-chưa-kiểm-chứng).
 
 ## Tổng tiền thu từ lưu trú đã hoàn tất
 
