@@ -12,8 +12,6 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    env:
-      TEMP: ${{ runner.temp }}
     defaults:
       run:
         working-directory: HotelReservation/backend
@@ -46,6 +44,7 @@ jobs:
           cache-dependency-path: HotelReservation/backend/tests/Api/package-lock.json
       - name: Install Playwright dependencies and Chromium
         run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
           npm --prefix tests/Api ci
           cd tests/Api
           npx playwright install --with-deps chromium
