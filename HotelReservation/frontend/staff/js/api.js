@@ -113,7 +113,7 @@
   async function requestAPI(endpoint, options) {
     if (typeof window !== 'undefined' && window.staffSessionReady) {
       if (!(await window.staffSessionReady)) {
-        throw new Error('Phiên Staff chưa được xác thực.');
+        throw new Error('Phiên đăng nhập chưa được xác thực.');
       }
     }
 
@@ -148,12 +148,11 @@
       if (contentType.indexOf('application/json') !== -1) {
         data = await response.json();
       } else {
-        var text = await response.text();
-        throw new Error('Phản hồi máy chủ không phải JSON (HTTP ' + response.status + '): ' + text.substring(0, 100));
+        throw new Error('Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại.');
       }
 
       if (!response.ok) {
-        var errorMsg = data && data.message ? data.message : ('Lỗi HTTP ' + response.status);
+        var errorMsg = data && data.message ? data.message : 'Không thể xử lý yêu cầu. Vui lòng thử lại.';
         var err = new Error(errorMsg);
         err.status = response.status;
         err.data = data;
@@ -274,6 +273,10 @@
    * ==========================================
    */
   return {
+    paymentMethodLabel: function (value) {
+      var labels = { cash: 'Tiền mặt', credit_card: 'Thẻ tín dụng', bank_transfer: 'Chuyển khoản', vnpay: 'VNPay', momo: 'MoMo' };
+      return Object.hasOwn(labels, value) ? labels[value] : (value || '—');
+    },
     bookingRooms: bookingRooms,
     roomLabels: roomLabels,
     roomTypeName: roomTypeName,
@@ -765,7 +768,7 @@ window.staffSessionReady = (async function checkStaffSession() {
           }
           goToLogin();
         } catch {
-          alert('Chưa đăng xuất được. Vui lòng kiểm tra backend và thử lại.');
+          alert('Chưa đăng xuất được. Vui lòng kiểm tra kết nối và thử lại.');
           button.disabled = false;
         }
       });

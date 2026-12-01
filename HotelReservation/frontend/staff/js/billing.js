@@ -303,7 +303,7 @@ document.addEventListener("DOMContentLoaded", function () {
       .filter(function (p) { return p.status === 'success'; })
       .map(function (p) {
         return '<li style="display:flex; justify-content:space-between; font-size:12px; padding:2px 0;">' +
-          '<span>' + safeEscape(p.payment_method || '—') + (p.transaction_code ? ' (' + safeEscape(p.transaction_code) + ')' : '') + '</span>' +
+          '<span>' + safeEscape(StaffAPI.paymentMethodLabel(p.payment_method)) + (p.transaction_code ? ' (' + safeEscape(p.transaction_code) + ')' : '') + '</span>' +
           '<strong>' + formatVND(p.amount) + '</strong></li>';
       }).join('');
 
@@ -320,7 +320,7 @@ document.addEventListener("DOMContentLoaded", function () {
         '<p style="margin:0 0 2px;">Phát hành: ' + safeEscape(formatDateVN(inv.issued_at)) + '</p>' +
         (inv.paid_at ? '<p style="margin:0;">Đã thanh toán: ' + safeEscape(formatDateVN(inv.paid_at)) + '</p>' : '') +
         (inv.closed_at ? '<p style="margin:2px 0 0;">Đã đóng: ' + safeEscape(formatDateVN(inv.closed_at)) + '</p>' : '') +
-        (inv.payment_method ? '<p style="margin:4px 0 0;">Phương thức: ' + safeEscape(inv.payment_method) + '</p>' : '') +
+        (inv.payment_method ? '<p style="margin:4px 0 0;">Phương thức: ' + safeEscape(StaffAPI.paymentMethodLabel(inv.payment_method)) + '</p>' : '') +
       '</div>';
 
     if (invPanelBody) invPanelBody.innerHTML = bodyHtml;
@@ -345,7 +345,7 @@ document.addEventListener("DOMContentLoaded", function () {
         '<select class="inv-payment-select" id="inv-pay-method">' +
           '<option value="cash">Tiền mặt</option>' +
           '<option value="credit_card">Thẻ (POS)</option>' +
-          '<option value="bank_transfer">Chuyển khoản QR</option>' +
+          '<option value="bank_transfer">Chuyển khoản</option>' +
         '</select>' +
         '<button class="button button-primary" id="confirm-pay-btn" type="button" style="width:100%;">Xác nhận Thu tiền</button>' +
         '<button class="button button-outline" id="close-inv-panel-alt" type="button" style="width:100%;">Đóng lại</button>';

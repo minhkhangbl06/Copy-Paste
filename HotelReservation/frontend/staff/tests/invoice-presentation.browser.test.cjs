@@ -33,6 +33,9 @@ test('invoice amounts agree across Guest, Billing and checkout, with real HTTP a
       { id: 7, status: 'paid', deposit_deducted: 0, total_amount: 100000 },
       { id: 8, status: 'unpaid', deposit_deducted: 500000, total_amount: 648000, payments: [] },
     ].map(i => ({ room_charges: 1000000, tax_amount: 48000, ...i, booking_id: i.id === 8 ? 1 : i.id, invoice_code: 'INV-' + i.id, guest_name: 'Test Guest', booking_code: 'BK-' + i.id }));
+    invoices.forEach(invoice => (invoice.payments || []).forEach((payment, index) => {
+      payment.payment_method = index % 2 ? 'bank_transfer' : 'cash';
+    }));
     const bookings = invoices.filter(i => i.id !== 8).map(i => ({
       id: i.id, user_id: 42, booking_code: 'BK-' + i.id, guest_name: 'Test Guest', status: 'checked_in',
       total_room_amount: 1000000, deposit_amount: 500000, deposit_paid_amount: i.deposit_deducted,
@@ -85,6 +88,10 @@ test('invoice amounts agree across Guest, Billing and checkout, with real HTTP a
       const paid = (i.payments || []).filter(p => p.status === 'success').reduce((s, p) => s + p.amount, 0);
       const amounts = [i.total_amount + i.deposit_deducted, i.deposit_deducted, i.total_amount, paid, Math.max(0, i.total_amount - paid), i.deposit_deducted + paid];
       for (let k = 0; k < labels.length; k++) await expect(staff.locator('#inv-panel-body > div').filter({ has: staff.locator('span', { hasText: labels[k] }) }).last()).toContainText(money(amounts[k]));
+      if (paid > 0) {
+        await expect(staff.locator('#inv-panel-body ul')).toContainText('Tiền mặt');
+        assert.doesNotMatch(await staff.locator('#inv-panel-body ul').innerText(), /\bcash\b|bank_transfer/);
+      }
       if (i.status === 'unpaid' || i.status === 'partially_paid') await expect(staff.locator('#inv-pay-amount')).toHaveValue(String(Math.max(0, i.total_amount - paid)));
       await staff.locator('#close-inv-panel').click();
     }
@@ -99,6 +106,12 @@ test('invoice amounts agree across Guest, Billing and checkout, with real HTTP a
       await expect(fact('Đã thanh toán phần sau cọc')).toHaveText(money(paid));
       await expect(fact('Còn phải thu')).toHaveText(money(Math.max(0, i.total_amount - paid)));
       await expect(fact('Tổng đã thu gồm cọc (theo hóa đơn)')).toHaveText(money(i.deposit_deducted + paid));
+      if (i.payments?.length) {
+        await expect(section.getByRole('cell', { name: 'Tiền mặt', exact: true })).not.toHaveCount(0);
+        await expect(section.getByRole('cell', { name: 'Thành công', exact: true })).toHaveCount(i.payments.filter(payment => payment.status === 'success').length);
+        await expect(section.getByRole('cell', { name: 'Thất bại', exact: true })).toHaveCount(i.payments.filter(payment => payment.status === 'failed').length);
+        await expect(section.getByRole('cell', { name: 'Đang xử lý', exact: true })).toHaveCount(i.payments.filter(payment => payment.status === 'pending').length);
+      }
     }
     const preview = guest.locator('section.guest-card').filter({ has: guest.getByRole('heading', { name: 'Bảng kê tạm tính BK-9', exact: true }) });
     await expect(preview).toContainText('chưa có hóa đơn và chứng từ thanh toán phần sau cọc');
@@ -114,11 +127,14 @@ test('invoice amounts agree across Guest, Billing and checkout, with real HTTP a
     assert.equal(writes.length, 1);
     assert.equal(writes[0].body.amount, 498000);
     assert.equal(writes[0].path, '/api/invoices/2/pay');
+    assert.equal(writes[0].body.payment_method, 'cash', 'Translated labels keep the payment API code unchanged');
     // Checkout preview preserves a legitimate zero and never treats an unconfirmed deposit as received.
     await staff.goto(origin + '/staff/checkin.html');
     await staff.locator('.action-trigger-checkout[data-id="9"]').click();
     await expect(staff.locator('#checkout-body')).toContainText('Bảng kê xem trước');
     await expect(staff.locator('#checkout-pay-amount')).toHaveValue('0');
+    await expect(staff.locator('[name="checkout_pay_method"][value="bank_transfer"]')).toHaveCount(1);
+    await expect(staff.locator('#checkout-body')).not.toContainText('Chuyển khoản QR');
     await expect(staff.locator('.receipt-row').filter({ hasText: 'Cọc đã nhận (được xác nhận):' })).toContainText(money(0));
     await expect(staff.locator('.receipt-row').filter({ hasText: 'Tiền phòng:' })).toContainText(money(0));
     await staff.locator('#checkout-dialog').evaluate(dialog => dialog.close());

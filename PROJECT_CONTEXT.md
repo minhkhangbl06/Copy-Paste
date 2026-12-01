@@ -1,206 +1,138 @@
-# 🏨 HOTEL RESERVATION SYSTEM - PROJECT CONTEXT & VIBE CODING GUIDE
+# Project context — Hotel Reservation & Guest Service Management
 
-> **Dành cho AI & Developers (Vibe Coding Guide)**  
-> *Đọc kỹ tài liệu này trước khi code bất kỳ tính năng nào để đảm bảo tính nhất quán, không gây conflict và ra sản phẩm nhanh nhất.*
+Hiện trạng được đối chiếu với mã đang có trong workspace ngày 01/12/2026, gồm các thay đổi local sau snapshot HotelUpdate `7c9e9280dc64d5d8e0e796f8b6af3d58bbb72b1e`. Không coi mã local, nhánh đã push và bản CI là cùng một phiên bản. Nghiệm thu thủ công và kết quả test được ghi riêng bên dưới theo phạm vi; lần cập nhật tài liệu này không chạy lại test/server/migration/seed hoặc kiểm toán database runtime.
 
----
+[README.md](README.md) là hướng dẫn cài/chạy, seed, test và bảng kết quả được báo cáo. [API.md](API.md) là tham chiếu endpoint/quyền/payload/ràng buộc và checklist public; không duy trì một bảng API thứ hai trong context này.
 
-## 👥 1. BẢNG PHÂN CÔNG NHIỆM VỤ NHÓM
-- **Khanh**: Database core, Migration + Seed users/roles, API Auth (`/api/register`, `/api/login`, `/api/logout`), Phân quyền (Guest, Receptionist, Admin, Housekeeping), Rate limit & Bảo mật.
-- **Muội** *(Đã hoàn thành 100%)*: API Booking core (`/api/rooms/available`, đặt phòng, tính tiền multi-night/multi-room, chống double-booking, sửa/hủy đặt phòng, tính cọc và hoàn cọc).
-- **Khang** *(Đã hoàn thành mẫu)*: API Quản lý dịch vụ (`/api/services`), Đơn gọi dịch vụ (`/api/service-orders`), Tính phụ thu trả phòng muộn (Late checkout), Tổng hợp & Đóng hóa đơn (`/api/invoices`), Thanh toán (`/api/invoices/{id}/pay`).
-- **Lễ**: Unit test & Integration test cho toàn bộ hệ thống (Availability, Cancellation, Late checkout, Invoice calculation, Setup GitHub Actions CI).
-- **Kiêng**: Giao diện Guest (HTML/CSS/JS thuần: Home, Search phòng, Room Detail, Booking, Room Service, Invoice, My Bookings, Profile). Đã tích hợp trực tiếp với Laravel API (`guest-config.js`, `guest-api.js`, `guest-session.js`, `guest-reservations.js`).
-- **Duy**: Giao diện Staff (Dashboard, Quản lý Booking, Check-in/Check-out, Room Service Queue, Housekeeping, Billing, Báo cáo). Đã tích hợp trực tiếp với Laravel API (`config.js`, `api.js`, `auth.js`).
+## Kiến trúc và phạm vi hiện tại
 
----
+Backend PHP 8.2+/Laravel 12, Sanctum Bearer token, migrations là schema thực thi. SQLite dùng local/test; cấu hình database có thể chọn MySQL/SQL Server, nhưng không suy khả năng cấu hình thành bằng chứng đã kiểm chứng trên các DB này. File `hotel_database_sqlserver.sql` và ảnh `erd_done.drawio.png` ở gốc là thiết kế tham khảo cũ, còn khác tên cột/kiểu dữ liệu/quan hệ so với migration. Lần sửa SQL/ERD ngày 01/12 đã được hoàn tác theo yêu cầu người dùng; không có file nguồn `erd_done.drawio` mới trong bản hiện tại.
 
-## 🛠️ 2. QUY ƯỚC CỐT LÕI (CONVENTIONS)
-1. **Framework**: PHP 8.2+ & Laravel 12 (thư mục: `HotelReservation/backend`).
-2. **Database**: SQLite (phát triển cục bộ) / MySQL (triển khai production). **Schema thực thi chính thức** nằm ở `HotelReservation/backend/database/migrations/` (file `hotel_database_sqlserver.sql` ở thư mục gốc chỉ mang tính tham khảo thiết kế SQL Server).
-3. **Quy chuẩn tên bảng**: Luôn là số nhiều, `snake_case` (vd: `rooms`, `bookings`, `services`, `service_orders`, `invoices`, `payments`).
-4. **Quy chuẩn khóa ngoại**: `{tên_bảng_số_ít}_id` (vd: `booking_id`, `room_id`, `invoice_id`).
-5. **Quy chuẩn định dạng Response API**:
-   - Thành công:
-     ```json
-     {
-       "status": "success",
-       "message": "Thông báo ngắn gọn (nếu có)",
-       "data": { ... }
-     }
-     ```
-   - Thất bại:
-     ```json
-     {
-       "status": "error",
-       "message": "Mô tả lỗi cụ thể"
-     }
-     ```
+Guest và Staff dùng HTML/CSS/Vanilla JS, gọi Laravel qua lớp API dùng chung. Root static server là `HotelReservation/frontend`; Guest vào `/guest/index.html`, tìm phòng `/guest/pages/rooms.html`, Staff vào `/staff/login.html`. CSS/JS Guest trang con đi qua `../assets/`, Staff dùng `css/` và `js/`. Màu hiện hành Moss `#214235`/Warm Ivory `#FAF8F5`, font Be Vietnam Pro/Noto Sans.
 
----
+Luồng HTTP: route → auth/active/role và policy → controller trong `app/Http/Controllers/Api/` → service nghiệp vụ → transaction/model/database → response → API client và màn hình. Đăng nhập đúng tại `/api/auth/login`; đăng ký/logout/me cùng prefix `/api/auth`. Guest chỉ truy cập booking/hóa đơn của mình qua policy. Staff UI ẩn menu theo role; backend vẫn là nơi xác thực quyền và điều kiện dữ liệu mới nhất.
 
-## 🗄️ 3. CƠ SỞ DỮ LIỆU ĐÃ ĐỊNH NGHĨA (DATABASE SCHEMA)
+| Khu vực | Trách nhiệm hiện có |
+| --- | --- |
+| Guest | Tra cứu phòng, nhiều đêm/nhiều phòng, booking/cọc, gọi dịch vụ theo phòng đang ở, xem lịch sử dịch vụ kể cả sau checkout và hóa đơn; đăng nhập/đăng ký. Guest hủy qua lễ tân, chưa có nút tự hủy dù API có policy cho phép theo điều kiện. |
+| Lễ tân | Booking quầy, xác nhận cọc thực nhận, check-in/checkout, tạo đơn nhiều món cho một booking/phòng; xem buồng phòng/báo cáo. Không cập nhật task housekeeping. |
+| Thu ngân | Hóa đơn, thu từng đợt/đóng hóa đơn/checkout, thanh toán SO riêng, Reports; không được GET toàn bộ service-orders chỉ để tính KPI. |
+| Buồng phòng / dịch vụ | Task dọn phòng theo bước; hàng đợi đơn dịch vụ tiến trạng thái. Bảo trì phòng vẫn chỉ `admin` chính xác. |
+| Admin/Manager | Metadata phòng và service catalog ở UI/API, thêm/sửa/ngừng/kích hoạt/xóa chưa dùng với guard. Hạng/ảnh và hero API cũng cho Manager do middleware `role:admin`, nhưng Dashboard panel chỉ kiểm tra `role === 'admin'`; không hứa Manager có panel. |
 
-### A. `rooms` (Phòng)
-| Cột | Kiểu | Ghi chú |
-|---|---|---|
-| `id` | bigIncrements | Khóa chính |
-| `room_number` | string, unique | Số phòng (101, 102, 201,...) |
-| `room_type` | string | Loại phòng: Standard, Deluxe, Family, Suite |
-| `price_per_night` | decimal(12,2) | Đơn giá 1 đêm phòng |
-| `status` | string | `available`, `occupied`, `maintenance`, `dirty` |
+Quản trị phòng dùng schema hiện có, không migration riêng; hạng/ảnh có POST/PATCH/upload/primary/delete ảnh, không endpoint xóa hạng. Hero có metadata/file, upload/alt text và reset mặc định. Ảnh hạng dùng chung giữa các phòng, tối đa 5 ảnh/hạng; ảnh hạng/hero jpg/jpeg/png/webp tối đa 4096 KB mỗi file, lưu public disk. Seed không nạp ảnh; endpoint file phục vụ URL hiện hành không đòi `storage:link`.
 
-### B. `bookings` (Đơn đặt phòng)
-| Cột | Kiểu | Ghi chú |
-|---|---|---|
-| `id` | bigIncrements | Khóa chính |
-| `booking_code` | string, unique | Mã đặt phòng (BK-20261104-001) |
-| `room_id` | foreignId | Khóa ngoại sang `rooms.id` |
-| `guest_name` | string | Tên khách |
-| `guest_phone` | string | SĐT khách |
-| `check_in_date` | date | Ngày nhận phòng |
-| `check_out_date` | date | Ngày trả phòng quy định (12:00 trưa) |
-| `actual_checkout_at` | dateTime, nullable | Thời điểm trả phòng thực tế |
-| `total_room_amount` | decimal(12,2) | Tổng tiền phòng |
-| `deposit_amount` | decimal(12,2) | Tiền cọc yêu cầu (cọc thực nhận lưu ở `deposit_paid_amount` & `deposit_received_at`) |
-| `guests` | unsignedInteger, nullable | Số khách lưu trú dùng để kiểm tra sức chứa phòng |
-| `status` | enum | `pending`, `confirmed`, `checked_in`, `checked_out`, `cancelled` |
+### Giao diện hiện tại và lịch sử dịch vụ
 
----
+- Guest danh sách phòng: nút Tìm phòng cùng hàng bộ lọc khi đủ chiều rộng; sắp xếp giá nằm ngoài khung thời gian lưu trú. Thẻ có vùng ảnh/ảnh thay thế đồng đều, mô tả rút gọn, phân cấp số phòng/hạng/giá vừa phải. Thanh chọn phòng chỉ nổi khi đã chọn; vẫn kiểm tra tổng sức chứa và giữ tiêu chí điều hướng.
+- Trang chủ: các hạng phòng cuộn ngang, có mũi tên, hỗ trợ bàn phím và thao tác cuộn trên mobile; không đẩy hạng cuối thành một hàng riêng.
+- Chi tiết phòng: desktop chia vùng ảnh và thông tin, màn hình hẹp xếp dọc. Ảnh lớn giữ trọn nội dung bằng contain; ảnh nhỏ đổi ảnh đang xem. Bấm ảnh mở dialog phóng lớn, có trước/sau, đếm ảnh, Escape, phím mũi tên, khóa cuộn và trả focus khi đóng. Không có ảnh thì không tạo trình xem ảnh.
+- Gọi dịch vụ Guest: danh mục dạng ô nhiều cột theo chiều rộng, ô số lượng gọn; ghi chú, tổng tạm tính và nút gửi tách rõ. Luồng tạo vẫn một SO nhiều món theo booking/phòng, giữ lựa chọn khi API lỗi.
+- Trang dịch vụ và lịch sử Guest yêu cầu đăng nhập. Lịch sử đọc `GET /api/bookings/{booking_id}/service-orders`, có kiểm tra sở hữu, gồm đơn đã trả, trả riêng và đã hủy sau checkout; không dựa vào danh sách đơn chưa thanh toán trong invoice preview. Có lịch sử không đồng nghĩa được đặt thêm sau checkout.
+- Staff Dashboard đã tách khoảng cách giữa panel quản trị hạng/ảnh và các liên kết vận hành. Tiện nghi chuyển thành checkbox nhãn tiếng Việt; giá trị gửi API vẫn là mảng mã/tên chuỗi. Tiện nghi khác nhập bằng tên thông thường, tách dấu phẩy; tiện nghi cũ ngoài danh sách được giữ thành checkbox, không bị mất khi sửa.
+- Bảng quản lý phòng và danh mục dịch vụ căn trái nhóm nút theo cột Thao tác, khoảng cách 8px, tự xuống dòng; lý do khóa nằm bên dưới. Guard, quyền và điều kiện xóa/ngừng giữ nguyên.
+- Đã bỏ tên người phụ trách/default tên nhân viên khỏi UI dùng chung, nhãn lỗi kỹ thuật và chữ QR chưa có chức năng. Tên tài khoản thật vẫn lấy từ API; phương thức/trạng thái thanh toán hiển thị tiếng Việt nhưng mã payload không đổi. Chưa có tích hợp thanh toán QR/ngân hàng tự động.
 
-## 🚀 4. DANH SÁCH TOÀN BỘ API HỆ THỐNG (API REFERENCE)
+Service catalog khác hàng đợi đơn dịch vụ. Chính sách hiện tại **không migration/snapshot tên hoặc đơn vị**: có bất kỳ order item tham chiếu thì khóa name/unit/delete, kể cả cancelled hoặc lượt ở đã hoàn tất. Giá/category/description/availability vẫn sửa; muốn đổi identity thì ngừng cũ+tạo mới. Nhóm/mô tả là danh mục hiện tại, không phải lịch sử gốc. Ngừng không hủy/ẩn đơn cũ; đơn cũ tiếp tục theo guard trạng thái/thanh toán/checkout. Giá lúc đặt do server lấy và lưu, không tin giá client.
 
-### A. Phân hệ Đặt phòng & Buồng phòng (Trịnh Thị Tiểu Muội & Housekeeping)
-| Method | Endpoint | Mô tả |
-|---|---|---|
-| `GET` | `/api/rooms` | Lấy danh sách tất cả các phòng (filter `?room_type=Deluxe&status=available`) |
-| `GET` | `/api/rooms/{id}` | Xem chi tiết 1 phòng |
-| `PATCH`| `/api/rooms/{id}/status` | Đổi trạng thái phòng cho Housekeeping (`clean`, `available`, `dirty`, `maintenance`) |
-| `GET` | `/api/rooms/available` | Tra cứu phòng trống theo ngày (`?check_in_date=...&check_out_date=...&room_type=...`) |
-| `GET` | `/api/bookings` | Lấy danh sách toàn bộ đặt phòng (hỗ trợ search tên/SĐT/mã phòng, lọc status, check_in_date) |
-| `POST` | `/api/bookings` | Đặt phòng (hỗ trợ single/multi-room, multi-night, chống double-booking, phụ thu cuối tuần +15%, tính cọc theo BR-04/05) |
-| `GET` | `/api/bookings/{id}` | Xem chi tiết đơn đặt phòng kèm thông tin phòng liên kết |
-| `PATCH`| `/api/bookings/{id}` | Sửa booking / đổi ngày hoặc đổi phòng có kiểm tra trùng lịch |
-| `POST` | `/api/bookings/{id}/cancel` | Hủy booking & tự động tính hoàn cọc theo BR-06 (>=48h: 100%, 24-48h: 50%, <24h: 0%) |
-| `POST` | `/api/bookings/{id}/check-in` | Nhận phòng (Check-in), chuyển booking sang `checked_in`, phòng sang `occupied` |
-| `POST` | `/api/bookings/{id}/check-out` | Trả phòng (Check-out), ghi nhận `actual_checkout_at`, đổi booking sang `checked_out`, phòng sang `dirty` |
+Khôi phục mật khẩu ngoài scope hiện tại: chưa có API; link Guest, trang forgot/reset và script riêng đã gỡ; Staff chưa từng có link này. Không ghi là đang phát triển hoặc chỉ đang báo chưa hỗ trợ trên form. Bảng scaffold `password_reset_tokens` không có nghĩa recovery đã hoạt động. Profile update/reviews vẫn thuộc phạm vi màn hình dự án, chưa có API backend tương ứng; không tự coi đã hoàn thiện hoặc loại khỏi phạm vi.
 
-### B. Phân hệ Dịch vụ, Hóa đơn & Thu ngân (Khang)
-| Method | Endpoint | Mô tả |
-|---|---|---|
-| `GET` | `/api/services` | Danh mục dịch vụ khách sạn |
-| `GET` | `/api/services/{id}` | Chi tiết dịch vụ |
-| `POST` | `/api/services` | Thêm dịch vụ mới |
-| `GET` | `/api/service-orders` | Danh sách đơn gọi dịch vụ phòng |
-| `POST` | `/api/service-orders` | Đặt món/dịch vụ tại phòng |
-| `PATCH`| `/api/service-orders/{id}/status` | Cập nhật trạng thái đơn dịch vụ |
-| `POST` | `/api/service-orders/{id}/pay` | Thanh toán riêng cho đơn dịch vụ |
-| `GET` | `/api/bookings/{booking_id}/invoice/preview` | Xem trước bảng kê chi phí phòng, dịch vụ, phụ thu muộn |
-| `POST` | `/api/bookings/{booking_id}/late-checkout` | Tính phụ thu trả phòng muộn độc lập |
-| `POST` | `/api/bookings/{booking_id}/invoice` | Phát hành hóa đơn chính thức cho booking |
-| `GET` | `/api/invoices` | Danh sách toàn bộ hóa đơn cho thu ngân (hỗ trợ search, filter status) |
-| `GET` | `/api/invoices/{id}` | Chi tiết hóa đơn kèm đơn dịch vụ và thanh toán |
-| `POST` | `/api/invoices/{id}/pay` | Ghi nhận thanh toán hóa đơn |
-| `POST` | `/api/invoices/{id}/close` | Đóng hóa đơn và hoàn tất check-out |
+## Invariants nghiệp vụ và tài chính
 
----
+- BookingCreationService dùng chung Guest/Staff, khóa phòng theo ID, kiểm tra active/maintenance/xung đột, lưu allocation và giá đêm trong transaction. Ngày lưu trú là `[check_in_date, check_out_date)`, giữ ngày/hạng/số khách qua các màn hình; sức chứa cộng theo phòng khi có `guests` (dữ liệu cũ có thể null). Tìm 4 khách vẫn có thể hiển thị hạng 1–2 khách để ghép nhiều phòng.
+- `deposit_amount` là cọc yêu cầu; `deposit_paid_amount` chỉ được tính thực nhận khi có `deposit_received_at` qua `Booking::confirmedDepositAmount()`. Booking confirmed không có nghĩa đã thu tiền. Một đêm không yêu cầu cọc; từ hai đêm mỗi phòng lấy max(30% tiền phòng, giá cơ bản một đêm), cộng theo phòng. Staff xác nhận thủ công; Guest chỉ có hướng dẫn demo, chưa tích hợp ngân hàng/webhook.
+- Giá cuối tuần +15% vào thứ Sáu/thứ Bảy; quy tắc ngày/cọc ở ReservationPricing. Hủy pending/confirmed theo mốc 48h/24h tại Asia/Ho_Chi_Minh (100%/50%/0% cọc xác nhận). Số hoàn dự kiến không chứng minh giao dịch hoàn tiền thật.
+- Check-in yêu cầu cọc đủ khi cần và mọi phòng active/available. Checkout chung qua BookingLifecycleService yêu cầu hóa đơn hợp lệ trả đủ, không đơn dịch vụ đang xử lý hoặc đơn riêng chưa trả; transaction đóng hóa đơn, checkout, giải phóng room_nights, chuyển phòng dirty và tạo task từng phòng. Task pending → in_progress → done đưa riêng phòng đó về available, có event/người cập nhật.
+- Một invoice/booking (unique). Invoice items lưu chi tiết đêm/dịch vụ/phụ thu/giảm trừ. Tiền phòng ưu tiên snapshot allocation/đêm, có fallback dữ liệu cũ; VAT 8%, phụ thu checkout theo mốc 12:30/15:00/18:00 (0%/30%/50%/100%). Hóa đơn đã đóng/hủy không tính lại; tổng tính lại không được thấp hơn khoản đã thu. Payment hóa đơn dùng transaction_code bắt buộc để nhận diện gửi lại, không được vượt số dư.
+- Service order có nhiều items nhưng gắn một booking/phòng; tạo đơn yêu cầu đang ở, kiểm tra available dưới khóa Service và lấy giá server. Món mất/ngừng trả 422 và rollback cả đơn nhiều món. Delivered/cancelled là trạng thái kết thúc của cập nhật thông thường; điều chỉnh sau giao là endpoint Admin/Manager riêng, có lý do/audit và guard hóa đơn/thanh toán. Form chặn submit lặp khi đang gửi, API tạo SO chưa có idempotency cho mất response rồi retry.
+- Đổi catalog không sửa unit_price/amount/item, tổng SO, invoice, payment hay thuế cũ. Identity không có snapshot nên khóa sau dùng; không tự backfill lịch sử bằng tên hiện tại.
 
-## 📝 5. NHẬT KÝ THỰC HIỆN TÍNH NĂNG (CHANGE LOG)
+### Quản trị phòng và bảo toàn lịch sử
 
-### 📌 Trịnh Thị Tiểu Muội - Module Reservation Backend (Đã hoàn thành 100%)
-- **Model**: `app/Models/Room.php` và `app/Models/Booking.php` hoàn chỉnh với relationships.
-- **Controller**: `app/Http/Controllers/ReservationController.php`.
-- **Routes**: `routes/api.php` đăng ký đầy đủ các route cho `/api/rooms` và `/api/bookings`.
-- **Database**: Cung cấp migration tạo bảng `rooms`, `bookings` và seeder khởi tạo sẵn 30 phòng mẫu theo đề tài.
-- **Tests**: `tests/Feature/ReservationModuleTest.php` với 5 kịch bản kiểm thử toàn diện, đạt 100% assertions.
+`RoomManagementRules` trả flags và reasons cho định danh/tầng/giá/ngừng/xóa. Phòng có lịch sử booking legacy, booking_rooms, room_nights, SO, invoice_items, task/event (trực tiếp hoặc qua quan hệ) khóa đổi số/hạng và Xóa, kể cả cancelled/checked_out/released/done. Xóa chỉ một Room chưa dùng, active hoặc inactive và không occupied; không dùng FK cascade/nullOnDelete để dọn lịch sử, không đổi hạng/ảnh chung.
 
-### 📌 Tống Phước Kiêng - Giao diện Guest Frontend (Đã hoàn thành 100% UI/UX & Đã Merge vào `main`)
-- **Vị trí source code**: `HotelReservation/frontend/guest/`.
-- **Danh mục các màn hình đã hoàn thành**:
-  - **Trang chủ (`index.html`)**: Giới thiệu khách sạn, các hạng phòng, tiện ích và thanh tìm kiếm nhanh.
-  - **Tra cứu & Danh sách phòng (`guest/rooms.html`)**: Bộ lọc phòng theo ngày check-in/out, số lượng khách, hạng phòng, sắp xếp theo giá và hiển thị số lượng phòng trống.
-  - **Chi tiết phòng (`guest/room-detail.html`)**: Thông tin chi tiết, tiện nghi, chọn số đêm & số lượng phòng, ước tính chi phí.
-  - **Quy trình đặt phòng & Thanh toán (`guest/booking.html`, `guest/booking-payment.html`, `guest/booking-detail.html`)**: Nhập thông tin khách, chọn dịch vụ bổ sung, hướng dẫn chuyển khoản cọc và hiển thị mã đơn đặt phòng.
-  - **Dịch vụ & Gọi món tại phòng (`guest/services.html`, `guest/food-menu.html`, `guest/food-cart.html`)**: Xem dịch vụ giặt ủi, xe đưa đón và thực đơn gọi món ăn kèm giỏ hàng.
-  - **Hóa đơn (`guest/invoice.html`)**: Bảng kê chi tiết các khoản chi phí phòng, dịch vụ, khấu trừ tiền cọc.
-  - **Lịch sử đặt phòng (`guest/my-bookings.html`)**: Quản lý các đơn đặt phòng theo trạng thái (Chờ xác nhận, Đang ở, Đã hoàn tất, Đã hủy) kèm tính năng thanh toán/đánh giá.
-  - **Tính năng bổ trợ**: Đăng nhập/Đăng ký (`auth/login.html`, `auth/register.html`), Hồ sơ cá nhân (`guest/profile.html`), Đánh giá phòng (`guest/review.html`).
-- **Trạng thái kỹ thuật hiện tại**:
-  - Giao diện xây dựng bằng HTML5, CSS3, Vanilla JS dạng modular, responsive cho mobile/desktop.
-  - Đã kết nối trực tiếp với Laravel REST API (`/api/rooms`, `/api/bookings`, `/api/services`, `/api/service-orders`, `/api/invoices`) thông qua `guest-config.js` và `guest-api.js`. Đã gỡ giao diện quên/đặt lại mật khẩu vì chưa có API hỗ trợ. Các màn hình chưa có API backend (sửa hồ sơ, đánh giá) hiển thị thông báo rõ ràng thay vì giả lập.
-  - **Khuyến nghị xem giao diện**: Mở qua local web server (ví dụ Live Server hoặc `php -S`) để tránh lỗi CORS/ES module khi tải tài nguyên.
+Đổi tầng bị chặn khi occupied hoặc còn pending/confirmed/checked_in chưa xử lý, kể cả quá ngày/tương lai. Ngừng hoạt động còn bị chặn bởi housekeeping pending/in_progress. Lịch sử đã hoàn tất/hủy tự nó không cản ngừng. `is_active` độc lập trạng thái vận hành; kích hoạt lại không tự đặt dirty/maintenance thành available, không tự hủy/chuyển booking. GET inventory vẫn có inactive, picker bán phòng và backend tạo/check-in kiểm tra riêng.
 
-### 📌 Phạm Quang Duy - Phân hệ Staff Frontend / Management Portal
+Đổi giá phòng và sync hạng dùng cùng guard: chặn booking thiếu snapshot hoặc còn fallback giá Room, không tự backfill. Đủ snapshot mới cho giá đặt mới thay đổi, không ghi lại booking/đêm/cọc/invoice/items/payment. Guard xem cả booking liên quan và không chỉ dựa invoice paid/closed. Sync khi `sync_room_prices=true` **và có `base_price`**, khóa hạng rồi phòng theo ID, kiểm tra mọi phòng có giá khác trước ghi; một phòng unsafe trả 409 và rollback cả name/base_price hạng cùng mọi giá phòng. Không sync thì đổi base_price không đổi giá riêng của phòng; đổi tên hạng có cập nhật trường tên tương thích trên Room.
 
-- **Vị trí source code**: `HotelReservation/frontend/staff/`.
+Form tạo phòng chỉ gợi ý giá khi ô trống; đổi hạng giữ giá tự nhập/giá đang sửa. Nút Dùng giá hạng là chủ động. Capabilities từ list không thay revalidation sau khóa khi PATCH/DELETE; xử lý list cũ bằng lỗi và tải lại. SQLite tests chỉ xác nhận logic, lock intent/thứ tự tuần tự/callback mô phỏng, chưa chứng minh simultaneous row locks trên MySQL/SQL Server.
 
-- **Các hạng mục đã triển khai**:
+### Ba nghĩa số tiền cần phân biệt
 
-  - **Dashboard tổng quan** (`index.html`, `js/main.js`):
-    - Xây dựng giao diện quản trị tổng quan dành cho nhân viên khách sạn.
-    - Tổ chức bố cục Sidebar, Topbar và khu vực nội dung quản trị.
-    - Hiển thị các thông tin tổng quan và điều hướng đến các phân hệ Staff.
+| Chỉ số | Phạm vi và công thức |
+| --- | --- |
+| Chi tiết hóa đơn | Trước cọc = total_amount + deposit_deducted; sau cọc = total_amount; đã trả sau cọc = SUM payment success; còn phải thu = max(0, total_amount − đã trả); tổng thu theo hóa đơn = snapshot cọc + đã trả. Không suy khoản thu từ cờ paid/closed. |
+| KPI Billing | Payment invoice success của invoice không cancelled + snapshot deposit_deducted một lần/booking (lấy lớn nhất nếu trùng invoice). Gồm cả thu một phần; không SO trả riêng, không bắt buộc booking checked_out. |
+| Reports completed stay receipts | **ALL TIME**, chỉ checked_out có invoice paid/closed_at và đủ chứng từ khớp. Cọc xác nhận một lần + successful invoice payments + successful separate SO payments, không nhân theo phòng/món hoặc cộng lại total. |
 
-  - **API Client dùng chung** (`js/config.js`, `js/api.js`):
-    - Xây dựng tầng kết nối HTTP tập trung (`StaffAPI`) giao tiếp trực tiếp với Backend Laravel qua cấu hình `window.STAFF_API_BASE_URL` (mặc định `http://127.0.0.1:8000/api`).
-    - Chuẩn hóa cấu trúc request/response theo convention `{ status, message, data }`.
-    - Xử lý timeout, lỗi mạng và thông báo lỗi API trực tiếp; không dùng mock mode hay dữ liệu giả.
+Reports loại toàn bộ booking thiếu/lệch khỏi verified_total/breakdown và đếm unique reconciliation_bookings_count. `complete=false` hiển thị Đã xác minh · Chưa đầy đủ, số lượt cần đối soát; lỗi API xóa số cũ, không fallback tổng hóa đơn. Không có lọc kỳ, danh sách lỗi chi tiết hoặc công cụ sửa/đối soát chứng từ. Cả KPI Billing lẫn Reports đều không phải số dư phải thu. Chi tiết response tại [API.md](API.md).
 
-  - **Quản lý đặt phòng** (`bookings.html`, `js/bookings.js`, `css/bookings.css`):
-    - Hiển thị và thống kê danh sách đặt phòng.
-    - Tìm kiếm theo mã booking, tên khách, số điện thoại và số phòng.
-    - Lọc theo trạng thái và ngày nhận phòng.
-    - Tạo booking mới, tính toán số đêm, tiền phòng, phụ thu và tiền cọc theo BR-04/BR-05.
-    - Xem chi tiết booking.
-    - Hủy booking theo chính sách BR-06:
-      - `UT-CAN-01`: Hoàn 100% tiền cọc khi hủy trước hoặc đúng 48 giờ.
-      - `UT-CAN-02`: Hoàn 50% tiền cọc khi hủy từ 24 giờ đến dưới 48 giờ.
-      - `UT-CAN-03`: Không hoàn tiền khi hủy dưới 24 giờ hoặc No-show.
-    - Hiển thị số tiền hoàn dự kiến và cảnh báo chưa thực hiện giao dịch tài chính thật.
+## Tóm tắt schema thực thi
 
-  - **Check-in / Check-out** (`checkin.html`, `js/checkin.js`, `css/checkin.css`):
-    - Triển khai giao diện và JavaScript phục vụ nghiệp vụ nhận phòng, trả phòng.
+Đối chiếu đầy đủ [database/migrations](HotelReservation/backend/database/migrations), không coi bảng dưới là bản thay thế schema:
 
-  - **Housekeeping** (`housekeeping.html`, `js/housekeeping.js`, `css/housekeeping.css`):
-    - Triển khai giao diện quản lý công việc buồng phòng.
-  - **Room Service** (`services.html`, `js/services.js`, `css/services.css`):
-    - Triển khai giao diện quản lý hàng đợi dịch vụ phòng.
+| Nhóm | Bảng/cột và quan hệ chính |
+| --- | --- |
+| Auth | users (role/status/phone/last_login_at), roles, personal_access_tokens, audit_logs; cache/jobs/sessions và password_reset_tokens là scaffold. |
+| Inventory | rooms: room_number unique, room_type_id nullable + room_type tương thích, floor, decimal(12,2) price_per_night, status, is_active; room_types: name unique, base_price, max_guests, bed/area/amenities/description; room_rates unique (room_type_id, stay_date). |
+| Lưu trú | bookings có room_id legacy nullable/user_id, thông tin khách/ngày/guests/notes, total_room_amount, deposit_amount/paid_amount/received_at và status; booking_rooms unique booking+room, snapshot giá/ngày/tổng/status; room_nights unique room+stay_date và allocation+stay_date, rate_applied/rate/price/status. |
+| Dịch vụ | services: name/category/price/unit/description/is_available; service_orders: booking/room/allocation, charge_to_room/is_paid/status/total; service_order_items: service_id, quantity, price_at_order/subtotal và unit_price/amount. Chưa có snapshot tên/đơn vị. |
+| Tài chính | invoices unique booking_id, charges/deposit_deducted/tax/total, issued_at/paid_at/closed_at/quoted_checkout_at; invoice_items có room/allocation, type/description/reference/quantity/price/amount; payments gắn invoice hoặc SO, method/status/amount/transaction_code unique khi có giá trị. |
+| Buồng phòng | housekeeping_tasks gắn Room, booking/assigned_to nullable, type/status/schedule/completion; housekeeping_events gắn task/actor, bước chuyển và ghi chú. |
+| Nội dung | room_type_images (path, alt_text, sort_order, is_primary), site_settings (key/value/meta); reviews/notifications có schema nhưng không có nghĩa mọi màn hình đã có API. |
 
-  - **Billing** (`billing.html`, `js/billing.js`, `css/billing.css`):
-    - Triển khai giao diện quản lý thanh toán và hóa đơn.
+Migration 27/11 thêm cọc thực nhận có backfill có điều kiện; migration unique transaction_code dừng/xuất đối soát nếu trùng. `migrate` không đồng nghĩa không thay dữ liệu. Hai command liệt kê đối soát và cách nâng cấp có ở [README.md](README.md). Quản trị phòng/catalog tận dụng schema hiện có, không thêm migration cho hai chức năng này.
 
-  - **Reports** (`reports.html`, `js/reports.js`, `css/reports.css`):
-    - Triển khai giao diện báo cáo và thống kê dành cho nhân viên quản trị.
+DatabaseSeeder hiện có **10 phòng** `101/102/103/201/202/203/301/302/401/402`, 5 hạng và dữ liệu vận hành mẫu; không seed ảnh. Runtime có thể đã thay đổi. Seed không phải lệnh thống kê và không được chạy lại chỉ để kiểm kê/khôi phục tài khoản.
 
-- **Phong cách thiết kế**:
-  - Kế thừa ngôn ngữ thiết kế Guest Frontend của Tống Phước Kiêng.
-  - Sử dụng bảng màu navy `#233e57`, slate `#708090`, font Be Vietnam Pro / Roboto.
-  - Bố cục quản trị riêng với Sidebar, Topbar và các khu vực chức năng độc lập.
+## Bản đồ source để tiếp tục phát triển
 
-#### Cập nhật ngày 23/11/2026
+Các đường dẫn dưới tương đối với repo; endpoint chi tiết chỉ duy trì trong API.md.
 
-- **Xác thực Staff**. Portal kết nối API đăng nhập, kiểm tra phiên và đăng xuất của Khanh. Yêu cầu API gửi Bearer token sau khi kiểm tra phiên. Giao diện hiển thị tên và vai trò thật, giới hạn menu và chuyển hướng theo vai trò. Test trên Windows xác nhận lễ tân mở được Dashboard và tài khoản buồng phòng được chuyển về Housekeeping Board khi mở Hóa đơn.
-- **Booking nhiều phòng và Dashboard**. Lễ tân tạo một mã cho nhiều phòng, tìm lại được toàn bộ phòng trong đơn. API Staff lưu booking và các dòng `booking_rooms` trong một transaction, kiểm tra trùng lịch cả booking đơn cũ và phòng liên kết. Dashboard đếm ID phòng khác nhau có khách đang ở, bỏ qua phòng chỉ mới đặt và hỗ trợ booking cũ dùng `room_id`.
-- **Thu cọc, nhận phòng và dịch vụ**. Migration `2026_11_23_000001_add_deposit_received_at_to_bookings.php` bổ sung thời điểm thu cọc. Lễ tân xác nhận đã thu cọc trước khi nhận phòng cho cả đơn. Đơn dịch vụ lưu `booking_room_id` cho phòng được chọn và kiểm tra phòng thực sự thuộc booking.
-- **Hóa đơn chung**. Checkout lập bảng kê tiền phòng, dịch vụ, phụ thu, VAT và cọc đã thu. Một giao dịch ghi nhận phần còn phải thu, đóng một hóa đơn và hoàn tất trả phòng. Gửi lại checkout trả hóa đơn đã chốt và giữ nguyên số khoản thu.
-- **Dọn phòng**. Dùng schema và model housekeeping của Khanh để tạo một task cho từng phòng khi checkout. Task ghi lịch sử khởi tạo, bắt đầu và hoàn tất, kèm người cập nhật và thời điểm. Khi hoàn tất, riêng phòng của task chuyển sang Trống – sạch.
-- **Kiểm thử** *(nhật ký tại thời điểm 23/11/2026)*: Laravel đạt 49 bài test, 294 assertions, có kiểm tra trùng lịch, quyền backend, thanh toán lặp và dọn riêng từng phòng. Luồng trên Windows đã thử từ đăng nhập đến booking hai phòng, thu cọc, nhận phòng, ghi dịch vụ cho 902, đóng một hóa đơn 1.171.800 đ và tạo hai việc dọn. Tài khoản buồng phòng hoàn tất dọn 902 trong khi 901 vẫn chờ dọn. API từ chối yêu cầu cập nhật task của lễ tân với HTTP 403. *(Ghi chú: ở thời điểm 23/11/2026 giao diện lễ tân vẫn hiển thị nút đó; từ bản cập nhật Đợt 3, UI buồng phòng đã ẩn nút cập nhật task/trạng thái với lễ tân và chỉ hiện nút Báo bảo trì cho `admin`.)*
-- **Tích hợp Git**. Nhánh thử của Duy dựa trên `Khanh` tại `567b5db`. Khi schema của Khanh có mặt trên `main`, đối chiếu tab Files changed để PR vào `main` chỉ chứa phần Duy. Admin thực hiện merge.
+| Phần | Source chính |
+| --- | --- |
+| Route/quyền | [api.php](HotelReservation/backend/routes/api.php), [middleware](HotelReservation/backend/app/Http/Middleware), [policies](HotelReservation/backend/app/Policies), [bootstrap](HotelReservation/backend/bootstrap/app.php), [provider](HotelReservation/backend/app/Providers/AppServiceProvider.php). |
+| Booking/giá/lifecycle | [Controllers/Api](HotelReservation/backend/app/Http/Controllers/Api), [services](HotelReservation/backend/app/Services), [models](HotelReservation/backend/app/Models). ReservationController và StaffBookingController gọi chung BookingCreationService/BookingLifecycleService. |
+| Quản trị | StaffRoomController + RoomManagementRules; ServiceController + ServiceOrderController; RoomTypeController và SiteSettingController trong thư mục Controllers/Api trên. |
+| Guest | [guest-config.js](HotelReservation/frontend/guest/assets/js/guest-config.js), [guest-api.js](HotelReservation/frontend/guest/assets/js/guest-api.js), guest-session.js/guest-reservations.js/guest-app.js/home-catalog.js trong cùng thư mục; [pages](HotelReservation/frontend/guest/pages). |
+| Staff | [api.js](HotelReservation/frontend/staff/js/api.js): transport/session/role allowlist/wrappers; [main.js](HotelReservation/frontend/staff/js/main.js)/[admin-room-types.js](HotelReservation/frontend/staff/js/admin-room-types.js), [rooms.js](HotelReservation/frontend/staff/js/rooms.js), [service-catalog.js](HotelReservation/frontend/staff/js/service-catalog.js), [reports.js](HotelReservation/frontend/staff/js/reports.js), [billing.js](HotelReservation/frontend/staff/js/billing.js). |
+| Dữ liệu/cài đặt | [migrations](HotelReservation/backend/database/migrations), [seeders](HotelReservation/backend/database/seeders), [setup.bat](HotelReservation/backend/setup.bat). |
+| Test/CI | [phpunit.xml](HotelReservation/backend/phpunit.xml), [tests/Api](HotelReservation/backend/tests/Api), [Guest tests](HotelReservation/frontend/guest/tests), [Staff tests](HotelReservation/frontend/staff/tests), [workflow](.github/workflows/laravel-tests.yml); hướng dẫn đúng thư mục/env ở README. |
 
-### 📌 Lê Minh Khang - Phân hệ Dịch vụ phòng, Hóa đơn & Thu ngân Backend (Đã hoàn thành 100% nhiệm vụ)
-- **Gắn SERVICE_ORDERS vào booking_room_id**:
-  - Bổ sung `booking_room_id` vào `service_orders` để xác định chính xác dịch vụ/món ăn được gọi từ phòng nào trong booking đa phòng.
-  - `ServiceOrderController::store`: tự động xác thực và liên kết với `booking_room_id` hoặc suy từ `room_id`/đơn đặt phòng.
-  - Lưu chi tiết món, số lượng, đơn giá (`unit_price`) và thành tiền (`amount`) trong `SERVICE_ORDER_ITEMS`.
-- **Tạo một INVOICE cho cả booking & Bảng INVOICE_ITEMS**:
-  - Tạo bảng và Model `InvoiceItem` (`invoice_items`) lưu chi tiết từng đêm phòng (`room_night`), dịch vụ theo từng phòng (`service`), phụ thu trả phòng muộn (`late_checkout`), phụ thu phát sinh (`surcharge`) và giảm giá (`discount`).
-  - Hỗ trợ quan hệ `booking_room_id` và `room_id` trên từng dòng `invoice_items` để Guest và Staff xem chi tiết chi phí của từng phòng.
-  - Tạo duy nhất 1 hóa đơn `invoices` cho toàn bộ booking (`booking_id` unique).
-- **Logic tính hóa đơn tổng hợp**:
-  - `InvoiceCalculationService`: tổng hợp tiền phòng từ `room_nights` của tất cả các phòng trong booking (hoặc fallback tính theo đêm), cộng dồn các đơn dịch vụ chưa thanh toán theo phòng, phụ thu trả phòng muộn qua `LateCheckoutService`, phụ thu khác, trừ tiền cọc đã thanh toán và tính thuế VAT 8%.
-- **Chặn đóng hóa đơn khi chưa thu đủ**:
-  - `InvoiceController::closeInvoice`: kiểm tra tổng số tiền đã thanh toán qua `payments` (`status = success`). Nếu chưa đủ số tiền hóa đơn (`totalPaid < total_amount`), trả mã lỗi `422` và chặn không cho đóng hóa đơn.
-  - Khi đã thu đủ tiền, đóng hóa đơn thành công, cập nhật trạng thái booking sang `checked_out` và chuyển toàn bộ các phòng trong booking sang trạng thái `dirty` chờ dọn dẹp.
-- **Kiểm thử tự động**:
-  - Toàn bộ test suite PHPUnit (45 tests, 284 assertions) bao gồm `KhangServiceAndBillingTest` đạt 100% pass.
+## Nghiệm thu, kết quả được báo cáo và phần chưa kiểm chứng
 
+Các mốc nghiệm thu phải được phân biệt:
+
+- **30/11 — lần nghiệm thu trước:** người dùng xác nhận 5 luồng cốt lõi và các kiểm thử bổ sung theo báo cáo đã đạt. Quản lý phòng được xác nhận mở/tạo, giữ giá riêng/Dùng giá hạng, validation, ngừng/kích hoạt phòng chưa ràng buộc; không suy ra mọi tình huống lịch sử/guard giá/sync/xóa đã được thử.
+- **01/12 — các chỉnh giao diện gần đây:** người dùng đã xem qua checkbox tiện nghi và bố trí nhóm nút vừa sửa. Đây không phải xác nhận toàn bộ các luồng đã được kiểm thử lại sau mọi thay đổi.
+- **01/12 — đợt kiểm thử lại toàn bộ, Đợt 1 đã đạt theo người dùng:** đăng ký hợp lệ, validation email/mật khẩu, đăng nhập đúng/sai, đăng xuất và tải lại, menu đúng vai trò Staff, yêu cầu đăng nhập khi vào Staff trực tiếp, chặn vai trò không đủ quyền ở Quản lý phòng/Danh mục dịch vụ, menu mobile/điều hướng và gỡ liên kết quên mật khẩu. Người dùng chấp nhận trang dịch vụ Guest yêu cầu đăng nhập. Các đợt 2–8 của lần kiểm thử lại đang chờ báo cáo; chưa chốt hoàn thành phiên bản cuối.
+
+Kết quả tự động dưới đây là lịch sử kiểm tra theo từng bản sửa, **không phải một lần chạy toàn bộ trên mã hiện tại**:
+
+| Phạm vi | Kết quả đã ghi nhận | Giới hạn |
+| --- | --- | --- |
+| Worker trước các thay đổi local gần đây | Backend 185 tests / 2.290 assertions; frontend 57/57 | Kết quả bàn giao cũ, không dùng làm số test hiện tại. |
+| CI của PR #44, run `46541573808` | Backend 185 / 2.290, coverage 89,7%; Guest 30, Staff 27; API Playwright 2 đạt | Bản integration đã push có sửa workflow; không gồm toàn bộ thay đổi local sau đó. Không phải lần kiểm tra lại CI trong task docs này. |
+| Backend sau bổ sung lịch sử dịch vụ Guest | 188 tests / 2.336 assertions đạt | SQLite memory; có test sở hữu/quyền và luồng dịch vụ/checkout, không phải browser nối backend demo. |
+| Frontend sau chỉnh nội dung UI | 64/64 đạt | Trước các bổ sung gallery và checkbox tiện nghi sau đó. |
+| Guest sau chỉnh gallery | 38/38 đạt | Nhóm test Guest riêng; browser dùng HTTP assets thật/API mock. |
+| Staff sau checkbox tiện nghi | 28/28 đạt | Nhóm test Staff riêng; có chọn/lưu/giữ dữ liệu khi lỗi và mobile. |
+| Quản lý phòng + danh mục dịch vụ sau căn nút | 6/6 browser tests đạt | Có kiểm tra căn trái/khoảng cách, thao tác và mobile; API giả lập. |
+
+Không cộng các hàng thành một tổng test hoặc suy ra full suite vừa chạy. Test tự động và lần xem giao diện không thay thế nghiệm thu nghiệp vụ cuối cùng.
+
+**CI local và bản đã push:** file `.github/workflows/laravel-tests.yml` trong workspace hiện vẫn là bản cũ chạy frontend trước npm ci, thiếu bước chuẩn bị Chromium/TEMP; bản integration đã push cho PR #44 đã sửa thứ tự cài dependency, cài Chromium và export TEMP. Khi chuẩn bị nhánh/PR mới cần đối chiếu, giữ bản workflow đúng; không ghi đè bằng workflow local cũ hoặc coi CI trước chứng minh bản local mới đạt.
+
+Chưa kiểm chứng E2E tự động liên tục browser→Laravel trên mã cuối, simultaneous nhiều connection/row locks MySQL/SQL Server, deadlock/timeout thực, tải lớn, browser khác, Google Fonts ngoài mạng/screen reader thực, audit legacy độc lập, clean install/deploy. Danh sách quản trị và Reports còn tải dữ liệu vào bộ nhớ, chưa phân trang/tối ưu cho dữ liệu lớn. Các việc UI nêu trên đã triển khai, nhưng toàn bộ desktop/mobile và nghiệp vụ vẫn cần nghiệm thu lại theo kế hoạch; không còn ghi chúng là chưa triển khai.
+
+## Nhật ký và phân công lịch sử
+
+Phân công gốc: Khanh — database/migration/auth/quyền; Muội — reservation backend; Khang — dịch vụ/hóa đơn/thanh toán; Lễ — test/CI; Kiêng — Guest frontend; Duy — Staff frontend. Đây là ghi nhận đóng góp, không phải quyền sở hữu độc quyền hoặc chứng nhận hoàn thiện hiện tại.
+
+- **Nhật ký module ban đầu (không có ngày đầy đủ):** từng báo “hoàn thành 100%” cho reservation/Guest/dịch vụ, 30 phòng mẫu và bộ backend 45 tests/284 assertions. Đó là claim lịch sử của tác giả, không phải guarantee snapshot này. Source hiện có 10 phòng seed; controller reservation nằm trong `app/Http/Controllers/Api/ReservationController.php`. Navy/slate/Roboto thuộc mô tả giao diện cũ.
+- **23/11/2026 — báo cáo Staff integration:** xác thực, booking nhiều phòng, cọc, dịch vụ theo phòng, checkout một hóa đơn và dọn từng phòng; báo cáo Laravel 49 tests/294 assertions. Luồng thử Windows dùng phòng **901/902**, hóa đơn 1.171.800đ và task dọn riêng: đó là dữ liệu thử tại thời điểm này, không phải phòng seed hiện tại. Hướng merge nhánh cũ chỉ có ý nghĩa lịch sử, không phải lệnh Git hiện hành.
+- **27–29/11 — thay đổi được phản ánh trong source:** đối soát cọc/mã giao dịch, snapshot cọc thực nhận và quoted checkout, site settings/ảnh hạng, guests/sức chứa. Không suy việc migration tồn tại thành clean install/deploy đã đạt.
+- **30/11 — báo cáo triển khai/review:** sửa dialog hủy Staff, tạo SO nhiều món, Reports tiền thu đã xác minh, trình bày hóa đơn/KPI và UI thu gọn; người dùng sau đó xác nhận 5 luồng cùng kiểm thử bổ sung theo báo cáo. Quản trị phòng rồi Xóa/lý do được triển khai/review; chỉ bốn nhóm thao tác phòng nêu trên có xác nhận nghiệm thu.
+- **01/12 — báo cáo triển khai/review:** catalog theo phương án không migration, lý do khóa tại dòng/form và gỡ recovery chưa hoạt động; các kết quả test có phạm vi/thời điểm riêng như bảng README, các chức năng mới còn chờ người dùng nghiệm thu.
+
+**ĐANG NGHIỆM THU LẠI:** Đợt 1 đạt theo xác nhận người dùng; chờ các đợt 2–8 và kiểm thử tự động trên bản cuối. Checklist tự kiểm tra công khai nằm trong [API.md](API.md#tu-kiem-tra-quan-tri).

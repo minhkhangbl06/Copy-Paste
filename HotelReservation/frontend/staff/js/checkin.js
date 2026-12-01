@@ -631,7 +631,7 @@ document.addEventListener("DOMContentLoaded", function () {
       '<div class="payment-options">' +
       '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="cash" checked> <span>Tiền mặt</span></label>' +
       '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="credit_card"> <span>Thẻ (POS)</span></label>' +
-      '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="bank_transfer"> <span>Chuyển khoản QR</span></label>' +
+      '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="bank_transfer"> <span>Chuyển khoản</span></label>' +
       '</div>' +
       '</div>' +
       '<p style="font-size: 11px; color: var(--text-secondary); margin: 0;">' +

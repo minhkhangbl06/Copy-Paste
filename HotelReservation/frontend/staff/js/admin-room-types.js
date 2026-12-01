@@ -18,7 +18,15 @@ document.addEventListener("DOMContentLoaded", function () {
   var areaInput = document.getElementById("rt-area-sqm");
   var bedCountInput = document.getElementById("rt-bed-count");
   var bedTypeInput = document.getElementById("rt-bed-type");
-  var amenitiesInput = document.getElementById("rt-amenities");
+  var amenitiesOptions = document.getElementById("rt-amenities-options");
+  var amenitiesOtherInput = document.getElementById("rt-amenities-other");
+  var amenityChecks = [];
+  var amenityLabels = {
+    wifi: "Wi-Fi", ac: "Điều hòa", tv: "TV", smart_tv: "Smart TV", desk: "Bàn làm việc",
+    hot_water: "Nước nóng", refrigerator: "Tủ lạnh", balcony: "Ban công", sea_view_balcony: "Ban công hướng biển",
+    bathtub: "Bồn tắm", jacuzzi: "Bồn sục Jacuzzi", minibar: "Minibar", espresso_machine: "Máy pha cà phê",
+    kitchen: "Bếp nhỏ", kitchenette: "Khu bếp nhẹ", dining_table: "Bàn ăn", safe: "Két sắt"
+  };
   var descInput = document.getElementById("rt-description");
   var syncPriceInput = document.getElementById("rt-sync-room-prices");
   var statusElem = document.getElementById("rt-status");
@@ -130,6 +138,24 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  function renderAmenities(values) {
+    if (!amenitiesOptions) return;
+    amenitiesOptions.replaceChildren();
+    amenityChecks = [];
+    if (amenitiesOtherInput) amenitiesOtherInput.value = "";
+    var selected = new Set(values);
+    var choices = Object.entries(amenityLabels);
+    values.forEach(function (value) {
+      if (!Object.hasOwn(amenityLabels, value) && !choices.some(function (choice) { return choice[0] === value; })) choices.push([value, value]);
+    });
+    choices.forEach(function (choice) {
+      var label = document.createElement("label"); label.className = "rt-amenity-choice";
+      var input = document.createElement("input"); input.type = "checkbox"; input.value = choice[0]; input.checked = selected.has(choice[0]);
+      var caption = document.createElement("span"); caption.textContent = choice[1];
+      label.append(input, caption); amenitiesOptions.appendChild(label); amenityChecks.push(input);
+    });
+  }
+
   function populateForm(rt) {
     if (!rt) {
       if (nameInput) nameInput.value = "";
@@ -138,7 +164,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (areaInput) areaInput.value = "";
       if (bedCountInput) bedCountInput.value = "1";
       if (bedTypeInput) bedTypeInput.value = "King";
-      if (amenitiesInput) amenitiesInput.value = "";
+      renderAmenities([]);
       if (descInput) descInput.value = "";
       if (syncPriceInput) syncPriceInput.checked = false;
       if (saveBtn) saveBtn.textContent = "Tạo hạng phòng mới";
@@ -152,7 +178,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (areaInput) areaInput.value = rt.area_sqm != null ? String(Number(rt.area_sqm)) : "";
     if (bedCountInput) bedCountInput.value = rt.bed_count != null ? String(rt.bed_count) : "1";
     if (bedTypeInput) bedTypeInput.value = rt.bed_type || "";
-    if (amenitiesInput) amenitiesInput.value = Array.isArray(rt.amenities) ? rt.amenities.join(", ") : "";
+    renderAmenities(Array.isArray(rt.amenities) ? rt.amenities : []);
     if (descInput) descInput.value = rt.description || "";
     if (syncPriceInput) syncPriceInput.checked = false;
     if (saveBtn) saveBtn.textContent = "Lưu thông tin hạng phòng";
@@ -213,10 +239,12 @@ document.addEventListener("DOMContentLoaded", function () {
   if (formElem) {
     formElem.addEventListener("submit", async function (event) {
       event.preventDefault();
-      var amenities = (amenitiesInput ? amenitiesInput.value : "")
+      var extraAmenities = (amenitiesOtherInput ? amenitiesOtherInput.value : "")
         .split(",")
         .map(function (s) { return s.trim(); })
         .filter(Boolean);
+      var amenities = Array.from(new Set(amenityChecks.filter(function (input) { return input.checked; })
+        .map(function (input) { return input.value; }).concat(extraAmenities)));
 
       var payload = {
         name: nameInput ? nameInput.value.trim() : "",

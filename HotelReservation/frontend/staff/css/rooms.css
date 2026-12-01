@@ -21,3 +21,5 @@
 #room-reasons-groups section { margin-block: 1rem; }
 #room-reasons-groups h3 { font-size: 1rem; margin-bottom: .35rem; }
 #room-reasons-groups p { margin-top: 0; }
+
+.room-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .5rem; }

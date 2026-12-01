@@ -117,9 +117,13 @@
     if (booking?.user_id != null && String(booking.user_id) !== owner) {
       throw new Error("Không thể mở booking thuộc tài khoản khác.");
     }
-    // GET /service-orders is staff-only; the Guest-readable preview includes room charges.
-    const preview = await api.request("/bookings/" + booking.id + "/invoice/preview");
-    return preview.unpaid_service_orders || [];
+    const orders = await api.request("/bookings/" + booking.id + "/service-orders");
+    if (owner !== session.owner()) throw new Error("Tài khoản đã thay đổi. Vui lòng đăng nhập lại.");
+    if (!Array.isArray(orders)) throw new Error("Khách sạn chưa trả lịch sử dịch vụ hợp lệ.");
+    if (orders.some(order => Number(order.booking_id) !== Number(booking.id))) {
+      throw new Error("Không thể mở dịch vụ thuộc booking khác.");
+    }
+    return orders;
   }
   async function order(booking, allocation, items, notes) {
     const owner = session.owner();

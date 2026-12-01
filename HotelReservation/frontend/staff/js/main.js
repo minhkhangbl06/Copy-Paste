@@ -39,7 +39,6 @@ document.addEventListener("DOMContentLoaded", function () {
   var legendAvailableElem = document.getElementById("legend-available");
   var legendOccupiedElem = document.getElementById("legend-occupied");
   var legendMaintenanceElem = document.getElementById("legend-maintenance");
-  var occupancyDataSourceElem = document.getElementById("occupancy-data-source");
 
   // Recent bookings table
   var searchInputElem = document.getElementById("booking-search");
@@ -199,10 +198,6 @@ document.addEventListener("DOMContentLoaded", function () {
       // Render danh sách gần đây
       renderRecentBookingsTable(data.recent_bookings || []);
 
-      if (occupancyDataSourceElem) {
-        occupancyDataSourceElem.textContent = 'Dữ liệu công suất phòng được cập nhật từ máy chủ';
-      }
-
       if (tableFooterStatusElem) {
         tableFooterStatusElem.textContent = 'Dữ liệu được cập nhật từ máy chủ';
       }
@@ -213,7 +208,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (dashboardErrorElem) {
         dashboardErrorElem.hidden = false;
         if (dashboardErrorMsgElem) {
-          dashboardErrorMsgElem.textContent = 'Lỗi kết nối API Backend: ' + (err.message || 'Không thể truy cập máy chủ.');
+          dashboardErrorMsgElem.textContent = 'Không thể tải dữ liệu tổng quan. ' + (err.message || 'Vui lòng thử lại.');
         }
       }
     }

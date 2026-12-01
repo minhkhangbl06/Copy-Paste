@@ -77,6 +77,14 @@ test('Admin and Manager manage rooms: filters, preserved inputs, explicit price 
     await expect(page.getByPlaceholder('Tìm số phòng')).toBeVisible();
     await expect(page.locator('#room-add')).toHaveText('Thêm phòng');
     await expect(page.locator('#room-rows tr')).toHaveCount(3);
+    assert.equal(await page.locator('.room-row-actions').evaluateAll(groups => groups.every(group => {
+      const cell = group.closest('td'), box = group.getBoundingClientRect();
+      const start = cell.getBoundingClientRect().left + parseFloat(getComputedStyle(cell).paddingLeft);
+      const buttons = Array.from(group.querySelectorAll('button')).map(button => button.getBoundingClientRect());
+      return Math.abs(box.left - start) < 1 && buttons.every((button, i) => !i ||
+        (Math.abs(button.top - buttons[i - 1].top) < 1 ? button.left - buttons[i - 1].right >= 7 : button.top - buttons[i - 1].bottom >= 7));
+    })), true, 'Row actions align left and remain separated with or without reasons');
+
     await expect(page.locator('.side-nav a[href="rooms.html"]')).toBeVisible();
     await page.locator('#room-filter-active').selectOption('0'); await page.locator('#room-filters button').click();
     await expect(page.locator('#room-rows tr')).toHaveCount(1); await expect(page.locator('#room-rows')).toContainText('OFF-202');
