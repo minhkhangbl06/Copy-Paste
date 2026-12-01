@@ -19,12 +19,6 @@ document.addEventListener("DOMContentLoaded", function () {
   var refreshBtn = document.getElementById("refresh-btn");
   var toastElem = document.getElementById("toast");
 
-  // Mode badge & controls
-  var modeBadgeElem = document.getElementById("mode-badge");
-  var modeToggleBtnElem = document.getElementById("mode-toggle-btn");
-  var modeNoticeBannerElem = document.getElementById("mode-notice-banner");
-  var switchToApiBtnElem = document.getElementById("switch-to-api-btn");
-  var enableMockBtnElem = document.getElementById("enable-mock-btn");
   var retryBtnElem = document.getElementById("retry-btn");
 
   // Loading & Error States
@@ -62,6 +56,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var checkoutBody = document.getElementById("checkout-body");
   var closeCheckoutDialogBtn = document.getElementById("close-checkout-dialog");
   var cancelCheckoutBtn = document.getElementById("cancel-checkout-btn");
+  var savePartialCheckoutBtn = document.getElementById("save-partial-checkout-btn");
   var confirmCheckoutBtn = document.getElementById("confirm-checkout-btn");
 
   // State
@@ -108,57 +103,12 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 3. Quản lý Mode UI
-  function updateModeUI() {
-    if (typeof StaffAPI === 'undefined') return;
-    var info = StaffAPI.getModeInfo();
-
-    if (modeBadgeElem) {
-      modeBadgeElem.textContent = info.badgeText;
-      modeBadgeElem.className = "mode-badge " + info.badgeClass;
-    }
-    if (modeNoticeBannerElem) {
-      modeNoticeBannerElem.hidden = !info.isMock;
-    }
-  }
-
-  if (modeToggleBtnElem) {
-    modeToggleBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      StaffAPI.toggleMockMode();
-      updateModeUI();
-      loadAllData();
-    });
-  }
-
-  if (switchToApiBtnElem) {
-    switchToApiBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      StaffAPI.setMockMode(false);
-      updateModeUI();
-      loadAllData();
-    });
-  }
-
-  if (enableMockBtnElem) {
-    enableMockBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      StaffAPI.setMockMode(true);
-      updateModeUI();
-      loadAllData();
-    });
-  }
-
+  // 3. Thử kết nối lại khi lỗi
   if (retryBtnElem) {
     retryBtnElem.addEventListener("click", function () {
       loadAllData();
     });
   }
-
-  window.addEventListener('staff:mode-change', function () {
-    updateModeUI();
-    loadAllData();
-  });
 
   // 4. Toast Thông báo
   function showToast(message, type) {
@@ -180,6 +130,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function formatDateVN(dateStr) {
     if (!dateStr) return '—';
+    if (typeof StaffAPI !== 'undefined' && StaffAPI.formatDateVN) {
+      return StaffAPI.formatDateVN(dateStr);
+    }
     var parts = String(dateStr).split('T')[0].split('-');
     if (parts.length === 3) return parts[2] + '/' + parts[1] + '/' + parts[0];
     return dateStr;
@@ -254,7 +207,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var staying = 0;
     var departures = 0;
 
-    var todayStr = new Date().toISOString().slice(0, 10);
+    var todayStr = StaffAPI.hotelDateKey(0);
 
     for (var i = 0; i < allBookingsCache.length; i++) {
       var item = allBookingsCache[i];
@@ -334,12 +287,15 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       // Nút Thao tác
+      var isBillingOnly = typeof StaffAPI !== 'undefined' && StaffAPI.getCurrentRole() === 'billing';
       var actionBtn = '';
       if (['pending', 'confirmed'].includes(b.status)) {
-        actionBtn = '<button class="btn-checkin-action action-trigger-checkin" data-id="' + b.id + '" type="button">→ Check-in</button>';
+        actionBtn = isBillingOnly
+          ? '<small style="color:var(--text-secondary);">Chờ lễ tân check-in</small>'
+          : '<button class="btn-checkin-action action-trigger-checkin" data-id="' + b.id + '" type="button">→ Check-in</button>';
       } else if (b.status === 'checked_in') {
         actionBtn = '<button class="btn-checkout-action action-trigger-checkout" data-id="' + b.id + '" type="button">Thanh toán &amp; Check-out</button>';
-        if (!StaffAPI.isMockMode()) {
+        if (!isBillingOnly) {
           actionBtn += ' <button class="btn-checkin-action action-trigger-service" data-id="' + b.id + '" type="button">Ghi dịch vụ</button>';
         }
       } else {
@@ -392,52 +348,139 @@ document.addEventListener("DOMContentLoaded", function () {
   var serviceForm = document.getElementById('staff-room-service-form');
   var serviceError = document.getElementById('staff-room-service-error');
   var serviceSubmit = serviceForm.querySelector('[type="submit"]');
+  var serviceAdd = document.getElementById('staff-service-add');
+  var serviceItems = document.getElementById('staff-service-items');
+  var serviceTotal = document.getElementById('staff-service-total');
+  var serviceCatalog = [];
+  var selectedServiceItems = [];
+  var serviceSending = false;
+  var serviceLoadVersion = 0;
   var serviceBookingId;
 
+  function validServiceQuantity(value) {
+    return Number.isSafeInteger(Number(value)) && Number(value) > 0;
+  }
+
+  function updateServiceTotal() {
+    var valid = selectedServiceItems.every(function (item) { return validServiceQuantity(item.quantity); });
+    serviceTotal.textContent = valid ? formatVND(selectedServiceItems.reduce(function (total, item) {
+      return total + Number(item.service.price) * Number(item.quantity);
+    }, 0)) : '— (số lượng không hợp lệ)';
+    serviceSubmit.disabled = serviceSending || !selectedServiceItems.length || !valid || !serviceForm.elements.room.value;
+  }
+
+  function renderServiceItems() {
+    serviceItems.innerHTML = selectedServiceItems.map(function (item) {
+      var id = item.service.id;
+      return '<div style="display:grid; gap:6px; margin-bottom:12px">' +
+        '<label for="staff-service-qty-' + id + '">' + safeEscape(item.service.name) + ' · ' + formatVND(item.service.price) + ' — Số lượng</label>' +
+        '<input id="staff-service-qty-' + id + '" data-service-quantity="' + id + '" type="number" min="1" step="1" max="9007199254740991" required value="' + safeEscape(item.quantity) + '">' +
+        '<button class="button button-outline" type="button" data-service-remove="' + id + '">Xóa ' + safeEscape(item.service.name) + '</button></div>';
+    }).join('') || '<p>Chưa chọn dịch vụ nào.</p>';
+    Array.from(serviceForm.elements.service.options).forEach(function (option) {
+      option.disabled = selectedServiceItems.some(function (item) { return String(item.service.id) === option.value; });
+    });
+    var next = Array.from(serviceForm.elements.service.options).find(function (option) { return !option.disabled; });
+    serviceForm.elements.service.value = next ? next.value : '';
+    serviceAdd.disabled = serviceSending || !next;
+    updateServiceTotal();
+  }
+
   async function openServiceDialog(id) {
+    if (serviceSending) return;
     var booking = allBookingsCache.find(function (item) { return String(item.id) === id; });
+    if (!booking || booking.status !== 'checked_in') return;
+    var version = ++serviceLoadVersion;
     serviceBookingId = booking.id;
+    selectedServiceItems = [];
+    serviceCatalog = [];
     serviceForm.reset();
+    document.getElementById('staff-service-booking').textContent = 'Đặt phòng: ' + booking.booking_code + ' · ' + booking.guest_name;
     serviceForm.elements.room.replaceChildren(...StaffAPI.bookingRooms(booking).map(function (room) {
       return new Option(room.room_number, room.id);
     }));
     serviceForm.elements.service.replaceChildren();
+    renderServiceItems();
     serviceError.textContent = '';
     serviceSubmit.disabled = true;
     serviceDialog.showModal();
     try {
       var result = await StaffAPI.getServices();
+      if (version !== serviceLoadVersion || !serviceDialog.open) return;
       var services = Array.isArray(result.data) ? result.data : result.data.data;
+      serviceCatalog = services;
       serviceForm.elements.service.replaceChildren(...services.map(function (service) {
         return new Option(service.name + ' · ' + formatVND(service.price), service.id);
       }));
-      serviceSubmit.disabled = !services.length;
+      renderServiceItems();
       if (!services.length) serviceError.textContent = 'Danh mục dịch vụ đang trống.';
     } catch (error) {
+      if (version !== serviceLoadVersion || !serviceDialog.open) return;
       serviceError.textContent = error.message;
     }
   }
 
-  document.getElementById('staff-service-cancel').addEventListener('click', function () { serviceDialog.close(); });
+  serviceAdd.addEventListener('click', function () {
+    if (serviceSending) return;
+    var service = serviceCatalog.find(function (item) { return String(item.id) === serviceForm.elements.service.value; });
+    if (!service || selectedServiceItems.some(function (item) { return item.service.id === service.id; })) return;
+    selectedServiceItems.push({ service: service, quantity: '1' });
+    renderServiceItems();
+  });
+  serviceItems.addEventListener('input', function (event) {
+    if (serviceSending) return;
+    var item = selectedServiceItems.find(function (item) { return String(item.service.id) === event.target.dataset.serviceQuantity; });
+    if (item) item.quantity = event.target.value;
+    updateServiceTotal();
+  });
+  serviceItems.addEventListener('click', function (event) {
+    if (serviceSending) return;
+    var button = event.target.closest('[data-service-remove]');
+    if (!button) return;
+    selectedServiceItems = selectedServiceItems.filter(function (item) { return String(item.service.id) !== button.dataset.serviceRemove; });
+    renderServiceItems();
+  });
+  serviceForm.addEventListener('change', function (event) {
+    if (event.target.name === 'room') updateServiceTotal();
+  });
+  serviceDialog.addEventListener('cancel', function (event) { if (serviceSending) event.preventDefault(); });
+  document.getElementById('staff-service-cancel').addEventListener('click', function () { if (!serviceSending) serviceDialog.close(); });
   serviceForm.addEventListener('submit', async function (event) {
     event.preventDefault();
-    serviceSubmit.disabled = true;
+    if (serviceSending || !serviceDialog.open) return;
+    if (!selectedServiceItems.length || selectedServiceItems.some(function (item) { return !validServiceQuantity(item.quantity); })) {
+      serviceError.textContent = 'Chọn ít nhất một dịch vụ; số lượng từng món phải là số nguyên dương hợp lệ.';
+      return;
+    }
+    var booking = allBookingsCache.find(function (item) { return item.id === serviceBookingId; });
+    var roomId = Number(serviceForm.elements.room.value);
+    if (!booking || !StaffAPI.bookingRooms(booking).some(function (room) { return room.id === roomId; })) {
+      serviceError.textContent = 'Vui lòng chọn phòng thuộc đơn đặt phòng này.';
+      return;
+    }
+    serviceSending = true;
+    Array.from(serviceForm.elements).forEach(function (element) { element.disabled = true; });
+    serviceSubmit.textContent = 'Đang gửi...';
     serviceError.textContent = '';
     try {
       await StaffAPI.createServiceOrder({
         booking_id: serviceBookingId,
-        room_id: Number(serviceForm.elements.room.value),
-        items: [{
-          service_id: Number(serviceForm.elements.service.value),
-          quantity: Number(serviceForm.elements.quantity.value)
-        }],
+        room_id: roomId,
+        items: selectedServiceItems.map(function (item) {
+          return { service_id: Number(item.service.id), quantity: Number(item.quantity) };
+        }),
         charge_to_room: true
       });
       serviceDialog.close();
       showToast('Đã ghi dịch vụ vào phòng được chọn.', 'success');
     } catch (error) {
-      serviceError.textContent = error.message;
-      serviceSubmit.disabled = false;
+      serviceError.textContent = 'Không thể tạo đơn dịch vụ: ' + (error.message || 'Vui lòng thử lại.') + ' Các lựa chọn được giữ nguyên để thử lại.';
+    } finally {
+      serviceSending = false;
+      Array.from(serviceForm.elements).forEach(function (element) { element.disabled = false; });
+      serviceAdd.disabled = !Array.from(serviceForm.elements.service.options).some(function (option) { return !option.disabled; });
+      serviceSubmit.textContent = 'Xác nhận tạo đơn dịch vụ';
+      updateServiceTotal();
     }
   });
 
@@ -447,6 +490,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     var rooms = StaffAPI.bookingRooms(activeCheckinBooking);
     var unavailable = rooms.filter(function (room) { return room.status !== 'available'; });
+    var receivedDeposit = activeCheckinBooking.deposit_received_at ? Number(activeCheckinBooking.deposit_paid_amount) || 0 : 0;
     var needsDeposit = Number(activeCheckinBooking.deposit_amount) > 0 && !activeCheckinBooking.deposit_received_at;
     var warningHtml = unavailable.length
       ? '<p>Phòng chưa sẵn sàng: ' + safeEscape(unavailable.map(function (room) { return room.room_number; }).join(', ')) + '</p>'
@@ -458,7 +502,8 @@ document.addEventListener("DOMContentLoaded", function () {
       '<div class="detail-item"><span class="detail-label">Số điện thoại</span><strong class="detail-value">' + safeEscape(activeCheckinBooking.guest_phone || '—') + '</strong></div>' +
       '<div class="detail-item"><span class="detail-label">Phòng tiếp nhận</span><strong class="detail-value">' + safeEscape(StaffAPI.roomLabels(activeCheckinBooking)) + '</strong></div>' +
       '<div class="detail-item"><span class="detail-label">Thời gian lưu trú</span><strong class="detail-value">' + safeEscape(formatDateVN(activeCheckinBooking.check_in_date)) + ' → ' + safeEscape(formatDateVN(activeCheckinBooking.check_out_date)) + '</strong></div>' +
-      '<div class="detail-item"><span class="detail-label">Tiền cọc ' + (needsDeposit ? 'cần thu' : 'đã thu') + '</span><strong class="detail-value" style="color:#0b6b3a;">' + safeEscape(formatVND(activeCheckinBooking.deposit_amount)) + '</strong></div>' +
+      '<div class="detail-item"><span class="detail-label">Cọc yêu cầu</span><strong class="detail-value" style="color:#0b6b3a;">' + safeEscape(formatVND(activeCheckinBooking.deposit_amount)) + '</strong></div>' +
+      '<div class="detail-item"><span class="detail-label">Cọc đã nhận (được xác nhận)</span><strong class="detail-value">' + formatVND(receivedDeposit) + '</strong></div>' +
       '</div>' +
       '<p style="font-size: 12px; color: var(--text-secondary); margin: 0;">' +
       'Thủ tục nhận phòng tiêu chuẩn bắt đầu từ <strong>14:00</strong>. Khi xác nhận, phòng sẽ được cập nhật trạng thái <strong>Đang sử dụng (Occupied)</strong>.' +
@@ -521,85 +566,189 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // 11. Mở Modal Check-out & Xem trước Hóa đơn
+  function renderCheckoutReceipt(booking, preview) {
+    var roomCharge = Number(preview.room_charges ?? booking.total_room_amount) || 0;
+    var serviceCharge = Number(preview.service_charges) || 0;
+    var lateFee = Number(preview.late_checkout_fee) || 0;
+    var otherSurcharges = Number(preview.other_surcharges) || 0;
+    var depositDeducted = Number(preview.deposit_deducted) || 0;
+    var netPayable = Number(preview.remaining ?? preview.total_amount);
+    var alreadyPaid = Math.max(0, Math.round(((Number(preview.total_amount) || 0) - netPayable) * 100) / 100);
+    var hasPayments = Boolean(preview.has_payments) || alreadyPaid > 0.005;
+    var receivedDeposit = booking.deposit_received_at ? Number(booking.deposit_paid_amount) || 0 : 0;
+
+    var blockers = Array.isArray(preview.blocking_service_orders) ? preview.blocking_service_orders : [];
+    var blockersHtml = '';
+    if (blockers.length > 0) {
+      blockersHtml = '<div class="checkout-blockers-alert" style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:10px 12px; border-radius:6px; margin-bottom:12px; font-size:13px;">' +
+        '<strong>Chưa thể Check-out — còn đơn dịch vụ cần xử lý:</strong>' +
+        '<ul style="margin:6px 0 0 18px; padding:0;">' +
+        blockers.map(function (b) {
+          var code = b.order_code || ('#' + b.id);
+          return '<li><strong>' + safeEscape(code) + '</strong>: ' + safeEscape(b.reason || b.status) + '</li>';
+        }).join('') +
+        '</ul>' +
+        '</div>';
+    }
+
+    var receiptHtml = blockersHtml + '<div class="checkout-receipt">' +
+      '<div class="receipt-header">' +
+      '<h3>BẢNG KÊ XEM TRƯỚC TRẢ PHÒNG</h3>' +
+      '<p>Khách hàng: <strong>' + safeEscape(booking.guest_name) + '</strong> | Mã: ' + safeEscape(booking.booking_code) + '</p>' +
+      '<p>Phòng: ' + safeEscape(StaffAPI.roomLabels(booking)) + '</p>' +
+      '</div>' +
+      '<div class="receipt-row"><span>Tiền phòng:</span><strong>' + formatVND(roomCharge) + '</strong></div>' +
+      '<div class="receipt-row"><span>Dịch vụ phát sinh (F&amp;B / Minibar / Spa):</span><strong>' + formatVND(serviceCharge) + '</strong></div>';
+
+    if (lateFee > 0) {
+      receiptHtml += '<div class="receipt-row receipt-late-fee"><span>Phụ phí Check-out trễ (BR-07):</span><strong>+' + formatVND(lateFee) + '</strong></div>';
+    }
+
+    receiptHtml +=
+      '<div class="receipt-row" style="align-items:center; gap:8px;">' +
+        '<label for="checkout-other-surcharges">Phụ thu khác (VND):</label>' +
+        '<span style="display:inline-flex; gap:6px; align-items:center;">' +
+          '<input id="checkout-other-surcharges" type="number" min="0" step="1000" value="' + otherSurcharges + '"' +
+            (hasPayments ? ' disabled title="Hóa đơn đã phát sinh thanh toán, không thể đổi phụ thu"' : '') +
+            ' style="width:120px; padding:4px 8px; border:1px solid var(--color-border); text-align:right;">' +
+          (!hasPayments ? '<button type="button" class="button button-outline button-small" id="apply-surcharge-btn">Áp dụng</button>' : '') +
+        '</span>' +
+      '</div>' +
+      '<div class="receipt-row"><span>Thuế VAT:</span><strong>' + formatVND(preview.tax_amount) + '</strong></div>' +
+      '<div class="receipt-row"><span>Tổng chi phí gồm thuế (trước cọc):</span><strong>' + formatVND((Number(preview.total_amount) || 0) + depositDeducted) + '</strong></div>' +
+      '<div class="receipt-row receipt-discount"><span>Cọc dự kiến khấu trừ:</span><strong>-' + formatVND(depositDeducted) + '</strong></div>' +
+      '<div class="receipt-row"><span>Cọc đã nhận (được xác nhận):</span><strong>' + formatVND(receivedDeposit) + '</strong></div>' +
+      '<div class="receipt-row"><span>Phải thanh toán sau cọc:</span><strong>' + formatVND(preview.total_amount) + '</strong></div>' +
+      '<div class="receipt-row"><span>Đã thanh toán phần sau cọc:</span><strong>' + formatVND(alreadyPaid) + '</strong></div>' +
+      '<div class="receipt-row total-due"><span>Còn phải thu:</span><strong style="font-size: 18px; color: var(--color-ink);">' + formatVND(netPayable) + '</strong></div>' +
+      '<div class="receipt-row"><span>Tổng đã thu gồm cọc (được xác nhận):</span><strong>' + formatVND(receivedDeposit + alreadyPaid) + '</strong></div>' +
+      '<p>Bảng kê xem trước; cọc dự kiến khấu trừ không phải chứng từ thu tiền.</p>' +
+      '</div>' +
+      '<div class="payment-method-group">' +
+      '<label for="checkout-pay-amount">Số tiền thu đợt này (VND):</label>' +
+      '<input id="checkout-pay-amount" type="number" min="0" max="' + netPayable + '" step="1000" value="' + netPayable + '" style="width:100%; padding:8px 10px; border:1px solid var(--color-border); margin-bottom:10px; font-weight:600;">' +
+      '<label>Phương thức thanh toán:</label>' +
+      '<div class="payment-options">' +
+      '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="cash" checked> <span>Tiền mặt</span></label>' +
+      '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="credit_card"> <span>Thẻ (POS)</span></label>' +
+      '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="bank_transfer"> <span>Chuyển khoản QR</span></label>' +
+      '</div>' +
+      '</div>' +
+      '<p style="font-size: 11px; color: var(--text-secondary); margin: 0;">' +
+      'Lưu ý: Có thể lưu hóa đơn / thu một phần, hoặc thu đủ để Check-out và chuyển phòng sang <strong>Cần dọn (Dirty)</strong>.' +
+      '</p>';
+
+    checkoutBody.innerHTML = receiptHtml;
+
+    var applySurchargeBtn = document.getElementById('apply-surcharge-btn');
+    if (applySurchargeBtn) {
+      applySurchargeBtn.addEventListener('click', async function () {
+        var input = document.getElementById('checkout-other-surcharges');
+        var surchargeVal = Math.max(0, Number(input ? input.value : 0) || 0);
+        applySurchargeBtn.disabled = true;
+        try {
+          var updatedRes = await StaffAPI.getInvoicePreview(booking.id, surchargeVal);
+          activeInvoicePreview = updatedRes.data || {};
+          renderCheckoutReceipt(booking, activeInvoicePreview);
+          showToast('Đã cập nhật tạm tính phụ thu ' + formatVND(surchargeVal) + '.', 'success');
+        } catch (err) {
+          showToast('Lỗi cập nhật phụ thu: ' + (err.message || 'Thất bại'), 'error');
+          applySurchargeBtn.disabled = false;
+        }
+      });
+    }
+  }
+
   async function openCheckoutDialog(bookingId) {
     activeCheckoutBooking = allBookingsCache.find(function (b) { return String(b.id) === String(bookingId); });
     if (!activeCheckoutBooking || !checkoutBody || !checkoutDialog || typeof StaffAPI === 'undefined') return;
 
     activeInvoicePreview = null;
-    confirmCheckoutBtn.disabled = true;
+    if (confirmCheckoutBtn) confirmCheckoutBtn.disabled = true;
+    if (savePartialCheckoutBtn) savePartialCheckoutBtn.disabled = true;
     checkoutBody.innerHTML = '<div class="loading-state"><div class="loading-spinner"></div><span>Đang đối chiếu số liệu hóa đơn &amp; dịch vụ...</span></div>';
     checkoutDialog.showModal();
 
     try {
       var previewRes = await StaffAPI.getInvoicePreview(activeCheckoutBooking.id);
       activeInvoicePreview = previewRes.data || {};
-
-      var roomCharge = Number(activeInvoicePreview.room_charges) || Number(activeCheckoutBooking.total_room_amount) || 0;
-      var serviceCharge = Number(activeInvoicePreview.service_charges) || 0;
-      var lateFee = Number(activeInvoicePreview.late_checkout_fee) || 0;
-      var depositDeducted = Number(activeInvoicePreview.deposit_deducted) || 0;
-      var netPayable = Number(activeInvoicePreview.remaining ?? activeInvoicePreview.total_amount);
-
-      var receiptHtml = '<div class="checkout-receipt">' +
-        '<div class="receipt-header">' +
-        '<h3>HÓA ĐƠN TRẢ PHÒNG</h3>' +
-        '<p>Khách hàng: <strong>' + safeEscape(activeCheckoutBooking.guest_name) + '</strong> | Mã: ' + safeEscape(activeCheckoutBooking.booking_code) + '</p>' +
-        '<p>Phòng: ' + safeEscape(StaffAPI.roomLabels(activeCheckoutBooking)) + '</p>' +
-        '</div>' +
-        '<div class="receipt-row"><span>Tiền phòng:</span><strong>' + formatVND(roomCharge) + '</strong></div>' +
-        '<div class="receipt-row"><span>Dịch vụ phát sinh (F&amp;B / Minibar / Spa):</span><strong>' + formatVND(serviceCharge) + '</strong></div>';
-
-      if (lateFee > 0) {
-        receiptHtml += '<div class="receipt-row receipt-late-fee"><span>Phụ phí Check-out trễ (BR-07):</span><strong>+' + formatVND(lateFee) + '</strong></div>';
-      }
-
-      receiptHtml += '<div class="receipt-row receipt-discount"><span>Khấu trừ tiền cọc đã đóng:</span><strong>-' + formatVND(depositDeducted) + '</strong></div>' +
-        '<div class="receipt-row"><span>Thuế VAT:</span><strong>' + formatVND(activeInvoicePreview.tax_amount) + '</strong></div>' +
-        '<div class="receipt-row"><span>Đã thanh toán:</span><strong>' + formatVND(Number(activeInvoicePreview.total_amount) - netPayable) + '</strong></div>' +
-        '<div class="receipt-row total-due"><span>TỔNG CỘNG THANH TOÁN:</span><strong style="font-size: 18px; color: var(--color-ink);">' + formatVND(netPayable) + '</strong></div>' +
-        '</div>' +
-        '<div class="payment-method-group">' +
-        '<label>Phương thức thanh toán:</label>' +
-        '<div class="payment-options">' +
-        '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="cash" checked> <span>Tiền mặt</span></label>' +
-        '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="credit_card"> <span>Thẻ (POS)</span></label>' +
-        '<label class="payment-option-label"><input type="radio" name="checkout_pay_method" value="bank_transfer"> <span>Chuyển khoản QR</span></label>' +
-        '</div>' +
-        '</div>' +
-        '<p style="font-size: 11px; color: var(--text-secondary); margin: 0;">' +
-        'Lưu ý: Sau khi Check-out, phòng sẽ tự động chuyển sang trạng thái <strong>Cần dọn (Dirty)</strong> và chuyển giao cho bộ phận Housekeeping.' +
-        '</p>';
-
-      checkoutBody.innerHTML = receiptHtml;
-      confirmCheckoutBtn.disabled = false;
+      renderCheckoutReceipt(activeCheckoutBooking, activeInvoicePreview);
+      if (confirmCheckoutBtn) confirmCheckoutBtn.disabled = false;
+      if (savePartialCheckoutBtn) savePartialCheckoutBtn.disabled = false;
     } catch (err) {
       checkoutBody.innerHTML = '<div class="error-state"><h3>Không thể tạo hóa đơn xem trước</h3><p>' + safeEscape(err.message) + '</p></div>';
     }
   }
 
-  // Xác nhận Check-out
-  if (confirmCheckoutBtn) {
-    confirmCheckoutBtn.addEventListener("click", async function () {
-      if (!activeCheckoutBooking || !activeInvoicePreview) return;
-      var selectedMethodElem = document.querySelector('input[name="checkout_pay_method"]:checked');
-      var payMethod = selectedMethodElem ? selectedMethodElem.value : 'cash';
+  // Xác nhận Check-out hoặc Thu một phần / Lưu hóa đơn
+  var pendingCheckoutAttempt = null;
+  async function submitCheckoutAction(finalizeCheckout) {
+    if (!activeCheckoutBooking || !activeInvoicePreview) return;
+    var selectedMethodElem = document.querySelector('input[name="checkout_pay_method"]:checked');
+    var payMethod = selectedMethodElem ? selectedMethodElem.value : 'cash';
+    var surchargeElem = document.getElementById('checkout-other-surcharges');
+    var payAmountElem = document.getElementById('checkout-pay-amount');
 
-      confirmCheckoutBtn.disabled = true;
-      confirmCheckoutBtn.textContent = 'Đang thanh toán & xuất hóa đơn...';
+    var surchargeValue = surchargeElem && !surchargeElem.disabled
+      ? Math.max(0, Number(surchargeElem.value) || 0)
+      : Number(activeInvoicePreview.other_surcharges || 0);
 
-      try {
-        await StaffAPI.checkOutBooking(activeCheckoutBooking.id, activeInvoicePreview, payMethod);
+    // Nếu người dùng vừa đổi phụ thu mà chưa bấm "Áp dụng", đồng bộ lại preview trước khi thu tiền
+    if (surchargeElem && !surchargeElem.disabled && Math.abs(surchargeValue - Number(activeInvoicePreview.other_surcharges || 0)) >= 0.005) {
+      var refreshed = await StaffAPI.getInvoicePreview(activeCheckoutBooking.id, surchargeValue);
+      activeInvoicePreview = refreshed.data || {};
+      renderCheckoutReceipt(activeCheckoutBooking, activeInvoicePreview);
+    }
 
-        showToast('Check-out thành công cho khách ' + activeCheckoutBooking.guest_name + '! Phòng đã chuyển sang Cần dọn (Dirty).', 'success');
-        if (checkoutDialog) checkoutDialog.close();
-        loadAllData();
-      } catch (err) {
-        showToast('Lỗi Check-out: ' + (err.message || 'Không thể hoàn tất'), 'error');
-      } finally {
-        confirmCheckoutBtn.disabled = false;
-        confirmCheckoutBtn.textContent = 'Xác nhận Thanh toán & Trả phòng';
+    var netRemaining = Number(activeInvoicePreview.remaining ?? activeInvoicePreview.total_amount) || 0;
+    var payAmount = payAmountElem ? Number(payAmountElem.value) : netRemaining;
+    if (!Number.isFinite(payAmount) || payAmount < 0 || payAmount > netRemaining + 0.005) {
+      showToast('Số tiền thu phải từ 0đ đến ' + formatVND(netRemaining) + '.', 'error');
+      return;
+    }
+    if (finalizeCheckout && payAmount + 0.005 < netRemaining) {
+      showToast('Để Check-out hoàn tất cần thu đủ ' + formatVND(netRemaining) + '. Hãy dùng nút "Lưu HĐ / Thu một phần".', 'error');
+      return;
+    }
+
+    if (confirmCheckoutBtn) confirmCheckoutBtn.disabled = true;
+    if (savePartialCheckoutBtn) savePartialCheckoutBtn.disabled = true;
+
+    try {
+      var attemptKey = String(activeCheckoutBooking.id) + '|' + String(payAmount) + '|' + payMethod + '|' + String(finalizeCheckout);
+      if (!pendingCheckoutAttempt || pendingCheckoutAttempt.key !== attemptKey) {
+        pendingCheckoutAttempt = {
+          key: attemptKey,
+          code: StaffAPI.generateTransactionCode('CHK')
+        };
       }
-    });
+      var res = await StaffAPI.checkOutBooking(activeCheckoutBooking.id, activeInvoicePreview, payMethod, pendingCheckoutAttempt.code, {
+        other_surcharges: surchargeValue,
+        pay_amount: payAmount,
+        finalize: finalizeCheckout
+      });
+      pendingCheckoutAttempt = null;
+
+      if (res && res.partial) {
+        showToast(res.message || 'Đã lưu hóa đơn và ghi nhận thu một phần.', 'success');
+      } else {
+        showToast('Check-out thành công cho khách ' + activeCheckoutBooking.guest_name + '! Phòng đã chuyển sang Cần dọn (Dirty).', 'success');
+      }
+      if (checkoutDialog) checkoutDialog.close();
+      loadAllData();
+    } catch (err) {
+      showToast('Lỗi thanh toán / Check-out: ' + (err.message || 'Không thể hoàn tất'), 'error');
+    } finally {
+      if (confirmCheckoutBtn) confirmCheckoutBtn.disabled = false;
+      if (savePartialCheckoutBtn) savePartialCheckoutBtn.disabled = false;
+    }
+  }
+
+  if (confirmCheckoutBtn) {
+    confirmCheckoutBtn.addEventListener("click", function () { submitCheckoutAction(true); });
+  }
+  if (savePartialCheckoutBtn) {
+    savePartialCheckoutBtn.addEventListener("click", function () { submitCheckoutAction(false); });
   }
 
   if (cancelCheckoutBtn) {
@@ -660,6 +809,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // Khởi động
-  updateModeUI();
-  loadAllData();
+  Promise.resolve(window.staffSessionReady).finally(function () {
+    loadAllData();
+  });
 });

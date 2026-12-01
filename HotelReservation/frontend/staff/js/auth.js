@@ -1,4 +1,7 @@
-﻿const form = document.getElementById('staff-login');
+const API_BASE = (typeof window !== 'undefined' && window.STAFF_API_BASE_URL)
+  ? String(window.STAFF_API_BASE_URL).replace(/\/+$/, '')
+  : 'http://127.0.0.1:8000/api';
+const form = document.getElementById('staff-login');
 const feedback = document.getElementById('login-error');
 const staffHome = {
   receptionist: 'index.html',
@@ -14,7 +17,7 @@ form.addEventListener('submit', async (event) => {
   button.disabled = true;
   feedback.textContent = '';
   try {
-    const response = await fetch('http://127.0.0.1:8000/api/auth/login', {
+    const response = await fetch(API_BASE + '/auth/login', {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -32,7 +35,7 @@ form.addEventListener('submit', async (event) => {
     location.replace(staffHome[user.role]);
   } catch (error) {
     feedback.textContent = error instanceof TypeError
-      ? 'Không kết nối được backend tại cổng 8000.'
+      ? 'Không kết nối được backend tại ' + API_BASE + '.'
       : error.message;
   } finally {
     button.disabled = false;

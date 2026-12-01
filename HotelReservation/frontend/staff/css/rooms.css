@@ -1,0 +1,23 @@
+.room-panel { padding: 1.25rem; }
+.room-filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.room-filters label, #room-form > label { display: grid; gap: .4rem; font-weight: 600; }
+.room-filters input, .room-filters select, #room-form input, #room-form select { padding: .65rem; border: 1px solid var(--border-color, #ccd5ce); border-radius: .4rem; font: inherit; max-width: 100%; }
+.room-table-wrap { overflow-x: auto; }
+.room-table-wrap table { width: 100%; border-collapse: collapse; }
+.room-table-wrap td, .room-table-wrap th { padding: .8rem; text-align: left; border-bottom: 1px solid #dde4de; }
+.room-table-wrap th { white-space: nowrap; }
+.room-reasons { display: block; max-width: 35rem; margin-top: .5rem; color: #705223; }
+#room-dialog, #room-delete-dialog, #room-reasons-dialog { border: 0; border-radius: .8rem; width: min(36rem, calc(100% - 2rem)); max-height: 90vh; padding: 1.5rem; overflow-y: auto; color: var(--text-primary); }
+#room-dialog::backdrop, #room-delete-dialog::backdrop, #room-reasons-dialog::backdrop { background: #13261e88; }
+#room-form { display: grid; gap: .8rem; }
+#room-form p { margin: 0; font-size: .9rem; }
+#room-form-error, #room-delete-error, #room-feedback.is-error { color: #a12323; }
+#room-lock-reasons { color: #705223; white-space: pre-line; }
+.room-actions { display: flex; gap: .7rem; justify-content: end; }
+#room-type-images { display: flex; gap: .5rem; flex-wrap: wrap; }
+#room-type-images img { width: 5rem; height: 4rem; object-fit: cover; border-radius: .35rem; }
+#room-form :disabled { opacity: .65; cursor: not-allowed; }
+
+#room-reasons-groups section { margin-block: 1rem; }
+#room-reasons-groups h3 { font-size: 1rem; margin-bottom: .35rem; }
+#room-reasons-groups p { margin-top: 0; }

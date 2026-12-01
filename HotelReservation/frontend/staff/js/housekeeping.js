@@ -24,11 +24,6 @@ document.addEventListener("DOMContentLoaded", function () {
   var refreshBtn         = document.getElementById("refresh-btn");
   var toastElem          = document.getElementById("toast");
 
-  var modeBadgeElem          = document.getElementById("mode-badge");
-  var modeToggleBtnElem      = document.getElementById("mode-toggle-btn");
-  var modeNoticeBannerElem   = document.getElementById("mode-notice-banner");
-  var switchToApiBtnElem     = document.getElementById("switch-to-api-btn");
-  var enableMockBtnElem      = document.getElementById("enable-mock-btn");
   var retryBtnElem           = document.getElementById("retry-btn");
 
   var hkLoadingElem    = document.getElementById("hk-loading");
@@ -75,37 +70,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   if (backdropElem) backdropElem.addEventListener("click", function () { setSidebarState(false); });
 
-  /* ── 3. Mode Badge ── */
-  function updateModeUI() {
-    if (typeof StaffAPI === 'undefined') return;
-    var info = StaffAPI.getModeInfo();
-    if (modeBadgeElem) {
-      modeBadgeElem.textContent  = info.badgeText;
-      modeBadgeElem.className    = "mode-badge " + info.badgeClass;
-    }
-    if (modeNoticeBannerElem) modeNoticeBannerElem.hidden = !info.isMock;
-  }
-
-  if (modeToggleBtnElem) {
-    modeToggleBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      StaffAPI.toggleMockMode(); updateModeUI(); loadRooms();
-    });
-  }
-  if (switchToApiBtnElem) {
-    switchToApiBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      StaffAPI.setMockMode(false); updateModeUI(); loadRooms();
-    });
-  }
-  if (enableMockBtnElem) {
-    enableMockBtnElem.addEventListener("click", function () {
-      if (typeof StaffAPI === 'undefined') return;
-      StaffAPI.setMockMode(true); updateModeUI(); loadRooms();
-    });
-  }
+  /* ── 3. Thử kết nối lại ── */
   if (retryBtnElem) retryBtnElem.addEventListener("click", function () { loadRooms(); });
-  window.addEventListener('staff:mode-change', function () { updateModeUI(); loadRooms(); });
 
   /* ── 4. Toast ── */
   function showToast(message, type) {
@@ -184,9 +150,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var kw           = searchInputElem  ? searchInputElem.value.trim().toLowerCase() : '';
 
     var filtered = allRoomsCache.filter(function (r) {
+      var typeName = typeof StaffAPI !== 'undefined' && StaffAPI.roomTypeName ? StaffAPI.roomTypeName(r) : (r.room_type && typeof r.room_type === 'object' ? (r.room_type.name || '') : (r.room_type || ''));
       if (filterStatus !== 'all' && r.status !== filterStatus) return false;
       if (kw) {
-        var haystack = (String(r.room_number || '') + ' ' + String(r.room_type || '')).toLowerCase();
+        var haystack = (String(r.room_number || '') + ' ' + String(typeName)).toLowerCase();
         if (haystack.indexOf(kw) === -1) return false;
       }
       return true;
@@ -210,16 +177,26 @@ document.addEventListener("DOMContentLoaded", function () {
         ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(room.price_per_night) + '/đêm'
         : '—';
 
-      /* Các nút hành động tùy trạng thái */
+      /* Các nút hành động tùy trạng thái và quyền tài khoản */
+      var currentRole = typeof StaffAPI !== 'undefined' && StaffAPI.getCurrentRole ? StaffAPI.getCurrentRole() : null;
+      var canManageHousekeeping = ['housekeeping', 'admin', 'manager'].includes(currentRole);
+      var canSetMaintenance = currentRole === 'admin';
+
       var actionBtns = '';
-      if (room.status === 'dirty') {
+      if (!canManageHousekeeping) {
+        if (room.status === 'occupied') {
+          actionBtns = '<span style="font-size:11px; color:var(--text-secondary);">Đang có khách. Chờ Check-out.</span>';
+        } else {
+          actionBtns = '<span style="font-size:11px; color:var(--text-secondary);">Chế độ chỉ xem tiến độ</span>';
+        }
+      } else if (room.status === 'dirty') {
         actionBtns =
           '<button class="btn-hk-action btn-clean-done hk-status-action" data-id="' + room.id + '" data-to="available" type="button">✓ Đã dọn sạch</button>' +
-          '<button class="btn-hk-action btn-mark-maint hk-status-action" data-id="' + room.id + '" data-to="maintenance" type="button">Báo bảo trì</button>';
+          (canSetMaintenance ? '<button class="btn-hk-action btn-mark-maint hk-status-action" data-id="' + room.id + '" data-to="maintenance" type="button">Báo bảo trì</button>' : '');
       } else if (room.status === 'available') {
         actionBtns =
           '<button class="btn-hk-action btn-mark-dirty hk-status-action" data-id="' + room.id + '" data-to="dirty" type="button">Đánh dấu cần dọn</button>' +
-          '<button class="btn-hk-action btn-mark-maint hk-status-action" data-id="' + room.id + '" data-to="maintenance" type="button">Báo bảo trì</button>';
+          (canSetMaintenance ? '<button class="btn-hk-action btn-mark-maint hk-status-action" data-id="' + room.id + '" data-to="maintenance" type="button">Báo bảo trì</button>' : '');
       } else if (room.status === 'maintenance') {
         actionBtns =
           '<button class="btn-hk-action btn-clean-done hk-status-action" data-id="' + room.id + '" data-to="available" type="button">✓ Hoàn tất bảo trì</button>';
@@ -231,9 +208,14 @@ document.addEventListener("DOMContentLoaded", function () {
       var activeTask = tasks.find(function (task) { return !['done', 'cancelled'].includes(task.status); });
       if (activeTask) {
         var next = activeTask.status === 'pending' ? 'in_progress' : 'done';
-        actionBtns = '<button type="button" class="btn-hk-action btn-clean-done hk-task-action" data-id="' +
-          activeTask.id + '" data-next="' + next + '">' +
-          (next === 'in_progress' ? 'Bắt đầu dọn' : 'Hoàn tất dọn') + '</button>';
+        if (canManageHousekeeping) {
+          actionBtns = '<button type="button" class="btn-hk-action btn-clean-done hk-task-action" data-id="' +
+            activeTask.id + '" data-next="' + next + '">' +
+            (next === 'in_progress' ? 'Bắt đầu dọn' : 'Hoàn tất dọn') + '</button>';
+        } else {
+          actionBtns = '<span style="font-size:11px; color:var(--text-secondary);">' +
+            (activeTask.status === 'pending' ? 'Đang chờ dọn' : 'Đang dọn phòng') + '</span>';
+        }
       }
       var labels = { pending: 'Chờ dọn', in_progress: 'Đang dọn', done: 'Đã dọn', cancelled: 'Đã hủy' };
       var history = tasks.length ? '<details><summary>Lịch sử dọn phòng</summary><ul>' + tasks.flatMap(function (task) {
@@ -248,7 +230,7 @@ document.addEventListener("DOMContentLoaded", function () {
           '<div class="hk-room-header">' +
             '<div>' +
               '<div class="hk-room-number">P. ' + safeEscape(room.room_number) + '</div>' +
-              '<div class="hk-room-type">' + safeEscape(room.room_type || '') + '</div>' +
+              '<div class="hk-room-type">' + safeEscape(typeof StaffAPI !== 'undefined' && StaffAPI.roomTypeName ? StaffAPI.roomTypeName(room) : (room.room_type && typeof room.room_type === 'object' ? (room.room_type.name || '') : (room.room_type || ''))) + '</div>' +
             '</div>' +
             '<span style="font-size: 11px; font-weight:700; color:' + meta.dotColor + ';">' + safeEscape(meta.label) + '</span>' +
           '</div>' +
@@ -331,6 +313,5 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   /* ── Khởi động ── */
-  updateModeUI();
   loadRooms();
 });

@@ -23,7 +23,7 @@ class RoomNight extends Model
     ];
 
     protected $casts = [
-        'stay_date'    => 'date',
+        'stay_date'    => 'date:Y-m-d',
         'rate_applied' => 'decimal:2',
         'rate'         => 'decimal:2',
         'price'        => 'decimal:2',
@@ -39,8 +39,40 @@ class RoomNight extends Model
         return $this->belongsTo(Room::class, 'room_id');
     }
 
-    public function getRateAppliedAttribute($value)
+    public function getRateAppliedAttribute($value): ?string
     {
-        return $value ?? ($this->attributes['price'] ?? ($this->attributes['rate'] ?? null));
+        $resolved = self::resolveCanonicalRate(
+            $value,
+            $this->attributes['price'] ?? null,
+            $this->attributes['rate'] ?? null
+        );
+
+        return $resolved === null ? null : number_format($resolved, 2, '.', '');
+    }
+
+    public function effectiveRate(): float
+    {
+        return (float) ($this->rate_applied ?? 0.0);
+    }
+
+    /**
+     * Trả về giá đêm chuẩn theo thứ tự ưu tiên: rate_applied > price > rate,
+     * bỏ qua giá trị 0 mặc định của schema nếu cột legacy còn giữ giá dương.
+     */
+    public static function resolveCanonicalRate(mixed $rateApplied, mixed $price = null, mixed $rate = null): ?float
+    {
+        foreach ([$rateApplied, $price, $rate] as $candidate) {
+            if ($candidate !== null && (float) $candidate > 0) {
+                return (float) $candidate;
+            }
+        }
+
+        foreach ([$rateApplied, $price, $rate] as $candidate) {
+            if ($candidate !== null) {
+                return (float) $candidate;
+            }
+        }
+
+        return null;
     }
 }

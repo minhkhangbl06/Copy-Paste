@@ -11,33 +11,27 @@ class RequireRole
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user('sanctum') ?? $request->user();
-        if ($user) {
-            $request->setUserResolver(fn () => $user);
+        if (!$user) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Chưa xác thực: Vui lòng đăng nhập để tiếp tục truy cập tài nguyên này.',
+            ], 401);
         }
+
         $allowedRoles = array_map('strtolower', $roles);
+        $userRole = strtolower($user->role ?? 'guest');
 
-        if ($user) {
-            $userRole = strtolower($user->role ?? 'guest');
-
-            if (in_array('admin', $allowedRoles, true) && in_array($userRole, ['admin', 'manager'], true)) {
-                return $next($request);
-            }
-
-            if (!in_array($userRole, $allowedRoles, true)) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Truy cập bị từ chối: Bạn không có quyền truy cập chức năng này.'
-                ], 403);
-            }
+        if (in_array('admin', $allowedRoles, true) && in_array($userRole, ['admin', 'manager'], true)) {
             return $next($request);
         }
 
-        if (!in_array('guest', $allowedRoles, true) && !app()->environment('testing')) {
+        if (!in_array($userRole, $allowedRoles, true)) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Chưa xác thực: Vui lòng đăng nhập để tiếp tục truy cập tài nguyên này.'
-            ], 401);
+                'message' => 'Truy cập bị từ chối: Bạn không có quyền truy cập chức năng này.',
+            ], 403);
         }
+
         return $next($request);
     }
 }

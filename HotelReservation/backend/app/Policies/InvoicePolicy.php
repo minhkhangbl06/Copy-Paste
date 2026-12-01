@@ -26,7 +26,7 @@ class InvoicePolicy
         }
 
         // Guest: Chỉ được xem nếu hóa đơn liên kết với booking của chính mình
-        return $invoice->booking && $invoice->booking->user_id === $user->id;
+        return $invoice->booking && $invoice->booking->user_id !== null && $invoice->booking->user_id === $user->id;
     }
 
     /**

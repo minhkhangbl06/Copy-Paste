@@ -42,6 +42,18 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: HotelReservation/backend/tests/Api/package-lock.json
+      - name: Install Playwright dependencies and Chromium
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          npm --prefix tests/Api ci
+          cd tests/Api
+          npx playwright install --with-deps chromium
+      - name: Run Guest frontend JavaScript tests
+        working-directory: HotelReservation/frontend/guest
+        run: node --test tests/*.test.cjs
+      - name: Run Staff frontend JavaScript tests
+        working-directory: HotelReservation/frontend/staff
+        run: node --test tests/*.test.cjs
       - name: Run Playwright API tests with an isolated SQLite database
         env:
           APP_ENV: testing
@@ -51,5 +63,4 @@ jobs:
         run: |
           touch "$DB_DATABASE"
           php artisan migrate --seed --force
-          npm --prefix tests/Api ci
           npm --prefix tests/Api test

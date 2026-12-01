@@ -384,7 +384,28 @@ class KhanhDatabaseAndSecurityTest extends TestCase
 
         $staffToken = $this->receptionist->createToken('receptionist-token')->plainTextToken;
 
-        $response = $this->postJson("/api/bookings/{$booking->id}/check-out", [], [
+        $invoice = Invoice::create([
+            'invoice_code' => 'INV-CLEAN-CHECK',
+            'booking_id'   => $booking->id,
+            'room_charges' => 500000,
+            'total_amount' => 500000,
+            'status'       => 'paid',
+            'issued_at'    => now(),
+            'paid_at'      => now(),
+        ]);
+        \App\Models\Payment::create([
+            'payment_code'   => 'PAY-CLEAN-CHECK',
+            'invoice_id'     => $invoice->id,
+            'booking_id'     => $booking->id,
+            'amount'         => 500000,
+            'payment_method' => 'cash',
+            'status'         => 'success',
+            'paid_at'        => now(),
+        ]);
+
+        $response = $this->postJson("/api/bookings/{$booking->id}/check-out", [
+            'actual_checkout_at' => '2026-11-21 11:00:00',
+        ], [
             'Authorization' => "Bearer {$staffToken}",
         ]);
 

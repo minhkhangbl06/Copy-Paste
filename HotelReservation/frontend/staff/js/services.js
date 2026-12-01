@@ -18,11 +18,6 @@ document.addEventListener("DOMContentLoaded", function () {
   var refreshBtn       = document.getElementById("refresh-btn");
   var toastElem        = document.getElementById("toast");
 
-  var modeBadgeElem        = document.getElementById("mode-badge");
-  var modeToggleBtnElem    = document.getElementById("mode-toggle-btn");
-  var modeNoticeBannerElem = document.getElementById("mode-notice-banner");
-  var switchToApiBtnElem   = document.getElementById("switch-to-api-btn");
-  var enableMockBtnElem    = document.getElementById("enable-mock-btn");
   var retryBtnElem         = document.getElementById("retry-btn");
 
   var svcLoadingElem   = document.getElementById("svc-loading");
@@ -81,24 +76,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   if (backdropElem) backdropElem.addEventListener("click", function () { setSidebarState(false); });
 
-  /* ── 3. Mode UI ── */
-  function updateModeUI() {
-    if (typeof StaffAPI === 'undefined') return;
-    var info = StaffAPI.getModeInfo();
-    if (modeBadgeElem) { modeBadgeElem.textContent = info.badgeText; modeBadgeElem.className = "mode-badge " + info.badgeClass; }
-    if (modeNoticeBannerElem) modeNoticeBannerElem.hidden = !info.isMock;
-  }
-  if (modeToggleBtnElem) {
-    modeToggleBtnElem.addEventListener("click", function () { if (typeof StaffAPI === 'undefined') return; StaffAPI.toggleMockMode(); updateModeUI(); loadOrders(); });
-  }
-  if (switchToApiBtnElem) {
-    switchToApiBtnElem.addEventListener("click", function () { if (typeof StaffAPI === 'undefined') return; StaffAPI.setMockMode(false); updateModeUI(); loadOrders(); });
-  }
-  if (enableMockBtnElem) {
-    enableMockBtnElem.addEventListener("click", function () { if (typeof StaffAPI === 'undefined') return; StaffAPI.setMockMode(true); updateModeUI(); loadOrders(); });
-  }
+  /* ── 3. Thử kết nối lại ── */
   if (retryBtnElem) retryBtnElem.addEventListener("click", function () { loadOrders(); });
-  window.addEventListener('staff:mode-change', function () { updateModeUI(); loadOrders(); });
 
   /* ── 4. Toast ── */
   function showToast(message, type) {
@@ -328,6 +307,5 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   /* ── Khởi động ── */
-  updateModeUI();
   loadOrders();
 });

@@ -5,18 +5,27 @@ namespace Tests\Feature;
 use App\Models\Booking;
 use App\Models\Invoice;
 use App\Models\Room;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class StaffOperationsAndEndpointsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected User $receptionist;
+    protected User $housekeeping;
+    protected User $billing;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed();
+        $this->receptionist = User::where('role', 'receptionist')->firstOrFail();
+        $this->housekeeping = User::where('role', 'housekeeping')->firstOrFail();
+        $this->billing = User::where('role', 'billing')->firstOrFail();
     }
 
     /**
@@ -24,6 +33,7 @@ class StaffOperationsAndEndpointsTest extends TestCase
      */
     public function test_can_list_and_filter_bookings(): void
     {
+        Sanctum::actingAs($this->receptionist);
         $room = Room::where('status', 'available')->first();
 
         Booking::create([
@@ -75,6 +85,7 @@ class StaffOperationsAndEndpointsTest extends TestCase
      */
     public function test_can_checkin_booking_and_update_room_to_occupied(): void
     {
+        Sanctum::actingAs($this->receptionist);
         $room = Room::where('status', 'available')->first();
 
         $booking = Booking::create([
@@ -88,6 +99,10 @@ class StaffOperationsAndEndpointsTest extends TestCase
             'deposit_amount'    => 500000,
             'status'            => 'confirmed',
         ]);
+        $booking->forceFill([
+            'deposit_received_at' => now(),
+            'deposit_paid_amount' => 500000,
+        ])->save();
 
         $response = $this->postJson("/api/bookings/{$booking->id}/check-in");
         $response->assertStatus(200)
@@ -108,7 +123,7 @@ class StaffOperationsAndEndpointsTest extends TestCase
 
         // Chặn check-in lần 2
         $reCheckin = $this->postJson("/api/bookings/{$booking->id}/check-in");
-        $reCheckin->assertStatus(400);
+        $reCheckin->assertStatus(409);
     }
 
     /**
@@ -116,6 +131,8 @@ class StaffOperationsAndEndpointsTest extends TestCase
      */
     public function test_can_checkout_booking_and_mark_room_dirty(): void
     {
+        $this->travelTo(now()->setTime(11, 0, 0));
+        Sanctum::actingAs($this->receptionist);
         $room = Room::where('status', 'available')->first();
 
         $booking = Booking::create([
@@ -130,6 +147,25 @@ class StaffOperationsAndEndpointsTest extends TestCase
             'status'            => 'checked_in',
         ]);
         $room->update(['status' => 'occupied']);
+
+        $invoice = Invoice::create([
+            'invoice_code' => 'INV-CHECKOUT-001',
+            'booking_id'   => $booking->id,
+            'room_charges' => 1000000,
+            'total_amount' => 700000,
+            'status'       => 'paid',
+            'issued_at'    => now(),
+            'paid_at'      => now(),
+        ]);
+        \App\Models\Payment::create([
+            'payment_code'   => 'PAY-CHECKOUT-001',
+            'invoice_id'     => $invoice->id,
+            'booking_id'     => $booking->id,
+            'amount'         => 700000,
+            'payment_method' => 'cash',
+            'status'         => 'success',
+            'paid_at'        => now(),
+        ]);
 
         $checkoutTime = now()->toDateTimeString();
         $response = $this->postJson("/api/bookings/{$booking->id}/check-out", [
@@ -159,6 +195,7 @@ class StaffOperationsAndEndpointsTest extends TestCase
      */
     public function test_can_update_room_status_for_housekeeping(): void
     {
+        Sanctum::actingAs($this->housekeeping);
         $room = Room::where('status', 'available')->first();
 
         // 1. Đổi sang dirty
@@ -196,6 +233,7 @@ class StaffOperationsAndEndpointsTest extends TestCase
      */
     public function test_can_list_and_show_invoices(): void
     {
+        Sanctum::actingAs($this->billing);
         $booking = Booking::first();
 
         $invoice = Invoice::create([

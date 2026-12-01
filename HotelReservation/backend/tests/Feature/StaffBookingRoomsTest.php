@@ -85,9 +85,11 @@ class StaffBookingRoomsTest extends TestCase
             'items' => [['service_id' => $service->id, 'quantity' => 2]],
         ];
         $this->postJson('/api/staff/service-orders', $payload)->assertUnprocessable();
-        $this->postJson('/api/staff/service-orders', array_replace($payload, ['room_id' => $rooms[1]->id]))
+        $orderId = $this->postJson('/api/staff/service-orders', array_replace($payload, ['room_id' => $rooms[1]->id]))
             ->assertCreated()->assertJsonPath('data.room_id', $rooms[1]->id)
-            ->assertJsonPath('data.booking_room_id', $booking['booking_rooms'][1]['id']);
+            ->assertJsonPath('data.booking_room_id', $booking['booking_rooms'][1]['id'])
+            ->json('data.id');
+        \App\Models\ServiceOrder::whereKey($orderId)->update(['status' => 'delivered']);
         $this->assertDatabaseCount('service_orders', 1);
 
         $preview = $this->getJson("{$path}/checkout")->assertOk()->json('data');

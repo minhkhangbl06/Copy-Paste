@@ -35,12 +35,6 @@ document.addEventListener("DOMContentLoaded", function () {
   var dataSourceDesc = $("#data-source-description");
   var toastElement = $("#toast");
 
-  // Điều khiển chế độ API thật / Mock Mode
-  var modeBadge = $("#mode-badge");
-  var modeToggleBtn = $("#mode-toggle-btn");
-  var modeNoticeBanner = $("#mode-notice-banner");
-  var switchToApiBtn = $("#switch-to-api-btn");
-  var enableMockBtn = $("#enable-mock-btn");
   var retryFetchBtn = $("#retry-fetch-btn");
 
   // Modal Tạo booking mới
@@ -57,9 +51,12 @@ document.addEventListener("DOMContentLoaded", function () {
   // Modal Xem chi tiết booking
   var detailDialog = $("#detail-dialog");
   var detailContent = $("#booking-detail-content");
+  var detailConfirmDepositBtn = $("#detail-confirm-deposit-btn");
+  var detailDepositFeedback = $("#detail-deposit-feedback");
+  var activeDetailBookingId = null;
 
   // Modal Hủy booking theo BR-06
-  var cancelDialog = $("#cancel-dialog");
+  var cancelDialog = $("dialog#cancel-dialog");
   var cancelCalcContent = $("#cancel-calc-content");
   var cancelConfirmBtn = $("#cancel-confirm-btn");
   var cancelAbortBtn = $("#cancel-abort-btn");
@@ -106,15 +103,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function formatDate(value) {
     if (!value) return "—";
-    try {
-      var parts = String(value).split("T")[0].split("-");
-      if (parts.length === 3) {
-        return parts[2] + "/" + parts[1] + "/" + parts[0];
-      }
-      return new Intl.DateTimeFormat("vi-VN").format(new Date(value));
-    } catch (e) {
-      return String(value);
+    if (typeof StaffAPI !== "undefined" && StaffAPI.formatDateVN) {
+      return StaffAPI.formatDateVN(value);
     }
+    var parts = String(value).split("T")[0].split("-");
+    return parts.length === 3 ? (parts[2] + "/" + parts[1] + "/" + parts[0]) : String(value);
   }
 
   function formatMoney(value) {
@@ -138,43 +131,13 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // ==========================================
-  // 4. ĐỒNG BỘ GIAO DIỆN THEO CHẾ ĐỘ (API / MOCK)
+  // 4. TẢI DANH SÁCH ĐẶT PHÒNG
   // ==========================================
-  function syncModeUI() {
+  async function fetchBookings() {
     if (typeof StaffAPI === "undefined") {
       showToast("Lỗi: Không tìm thấy module StaffAPI từ api.js.", true);
       return;
     }
-
-    var info = StaffAPI.getModeInfo();
-
-    if (modeBadge) {
-      modeBadge.textContent = info.badgeText;
-      modeBadge.className = "mode-badge " + info.badgeClass;
-    }
-    if (modeNoticeBanner) {
-      modeNoticeBanner.hidden = !info.isMock;
-    }
-    if (dataSourceDesc) {
-      dataSourceDesc.textContent = info.description;
-    }
-    if (connectionNote) {
-      connectionNote.textContent = info.isMock
-        ? "Nguồn: LocalStorage (Mock Mode)"
-        : "Nguồn: Backend API (127.0.0.1:8000)";
-    }
-    if (formFootnote) {
-      formFootnote.textContent = info.isMock
-        ? "Đang ở chế độ Mock: Dữ liệu đặt phòng mới sẽ lưu vào LocalStorage."
-        : "Đang ở chế độ API Thật: Đơn sẽ gửi trực tiếp đến Backend Laravel.";
-    }
-  }
-
-  // ==========================================
-  // 5. TẢI DANH SÁCH ĐẶT PHÒNG
-  // ==========================================
-  async function fetchBookings() {
-    syncModeUI();
 
     if (loadingState) loadingState.hidden = false;
     if (errorState) errorState.hidden = true;
@@ -204,24 +167,15 @@ document.addEventListener("DOMContentLoaded", function () {
       if (tableScroll) tableScroll.hidden = true;
       if (errorState) errorState.hidden = false;
 
-      var isMockActive = StaffAPI.isMockMode();
       var errTitleEl = $("#error-title");
       var errMsgEl = $("#error-message");
 
       if (errTitleEl) {
-        errTitleEl.textContent = isMockActive
-          ? "Lỗi đọc dữ liệu mô phỏng"
-          : "Không thể kết nối đến Backend API";
+        errTitleEl.textContent = "Không thể tải danh sách đặt phòng";
       }
 
       if (errMsgEl) {
-        if (isMockActive) {
-          errMsgEl.textContent = error.message;
-        } else {
-          errMsgEl.innerHTML = "<strong>Địa chỉ:</strong> <code>http://127.0.0.1:8000/api/bookings</code><br>" +
-            "<strong>Chi tiết lỗi:</strong> " + escapeHTML(error.message) + "<br>" +
-            "<span style=\"color:#666;font-size:10px;\">Lưu ý: Nếu Backend chưa chạy hoặc chưa có route GET /api/bookings, bạn có thể chủ động bấm nút dưới để bật Mock Mode kiểm thử giao diện.</span>";
-        }
+        errMsgEl.textContent = "Chi tiết lỗi: " + (error.message || "Không thể kết nối máy chủ. Vui lòng thử lại.");
       }
 
       if (resultsCount) {
@@ -319,11 +273,19 @@ document.addEventListener("DOMContentLoaded", function () {
   // ==========================================
   // 7. XEM CHI TIẾT ĐẶT PHÒNG
   // ==========================================
-  function showDetails(targetId) {
-    var detailTargetBooking = allBookings.find(function (b) {
-      return String(b.id) === String(targetId);
-    });
-    if (!detailTargetBooking) return;
+  function canConfirmDepositFor(booking) {
+    if (!booking) return false;
+    var role = typeof StaffAPI !== "undefined" && StaffAPI.getCurrentRole ? StaffAPI.getCurrentRole() : null;
+    if (!["receptionist", "admin", "manager"].includes(role)) return false;
+    if (!["pending", "confirmed"].includes(booking.status)) return false;
+    var required = Number(booking.deposit_amount) || 0;
+    var paid = Number(booking.deposit_paid_amount) || 0;
+    return required > 0.005 && (!booking.deposit_received_at || paid + 0.005 < required);
+  }
+
+  function renderDetailModalContent(detailTargetBooking) {
+    if (!detailTargetBooking || !detailContent) return;
+    activeDetailBookingId = detailTargetBooking.id;
 
     var nights = 0;
     try {
@@ -347,6 +309,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
     var detailBadgeClass = STATUS_CLASSES[detailTargetBooking.status] || "";
     var detailBadgeText = STATUS_LABELS[detailTargetBooking.status] || detailTargetBooking.status;
+    var depositRequired = Number(detailTargetBooking.deposit_amount) || 0;
+    var depositPaid = Number(detailTargetBooking.deposit_paid_amount) || 0;
+    var depositRemaining = Math.max(0, depositRequired - depositPaid);
+    var depositStatusText = depositRequired <= 0.005
+      ? "Không yêu cầu cọc"
+      : (depositRemaining <= 0.005 && detailTargetBooking.deposit_received_at ? "Đã nhận đủ cọc" : "Chưa nhận đủ cọc");
 
     detailContent.innerHTML = '<div class="detail-list">' +
       '<div class="detail-item">' +
@@ -386,13 +354,71 @@ document.addEventListener("DOMContentLoaded", function () {
         "<strong>" + formatMoney(detailTargetBooking.total_room_amount) + "</strong>" +
       "</div>" +
       '<div class="detail-item">' +
-        "<span>TIỀN ĐẶT CỌC (BR-04/05)</span>" +
-        "<strong>" + formatMoney(detailTargetBooking.deposit_amount) + "</strong>" +
+        "<span>CỌC YÊU CẦU / ĐÃ THU</span>" +
+        "<strong>" + formatMoney(depositRequired) + " / " + formatMoney(depositPaid) + "</strong>" +
+      "</div>" +
+      '<div class="detail-item">' +
+        "<span>TRẠNG THÁI CỌC</span>" +
+        "<strong>" + escapeHTML(depositStatusText) + "</strong>" +
       "</div>" +
       refundHtml +
     "</div>";
 
+    if (detailDepositFeedback) {
+      detailDepositFeedback.hidden = true;
+      detailDepositFeedback.textContent = "";
+    }
+    if (detailConfirmDepositBtn) {
+      detailConfirmDepositBtn.hidden = !canConfirmDepositFor(detailTargetBooking);
+      detailConfirmDepositBtn.disabled = false;
+      detailConfirmDepositBtn.textContent = "Xác nhận đã thu cọc";
+    }
+  }
+
+  function showDetails(targetId) {
+    var detailTargetBooking = allBookings.find(function (b) {
+      return String(b.id) === String(targetId);
+    });
+    if (!detailTargetBooking) return;
+
+    renderDetailModalContent(detailTargetBooking);
     detailDialog.showModal();
+  }
+
+  if (detailConfirmDepositBtn) {
+    detailConfirmDepositBtn.addEventListener("click", async function () {
+      if (!activeDetailBookingId) return;
+      var target = allBookings.find(function (b) { return String(b.id) === String(activeDetailBookingId); });
+      if (!canConfirmDepositFor(target)) return;
+
+      detailConfirmDepositBtn.disabled = true;
+      detailConfirmDepositBtn.textContent = "Đang xác nhận...";
+      if (detailDepositFeedback) {
+        detailDepositFeedback.hidden = true;
+        detailDepositFeedback.textContent = "";
+      }
+
+      try {
+        var res = await StaffAPI.confirmDeposit(activeDetailBookingId);
+        var updated = res && res.data ? res.data : null;
+        if (updated) {
+          var idx = allBookings.findIndex(function (b) { return String(b.id) === String(updated.id); });
+          if (idx !== -1) allBookings[idx] = updated;
+          renderDetailModalContent(updated);
+        }
+        renderBookings();
+        showToast("Đã xác nhận thu cọc thành công.");
+      } catch (err) {
+        var msg = (err && err.message) ? err.message : "Không thể xác nhận thu cọc.";
+        if (detailDepositFeedback) {
+          detailDepositFeedback.textContent = msg;
+          detailDepositFeedback.hidden = false;
+        }
+        showToast(msg, true);
+        detailConfirmDepositBtn.disabled = false;
+        detailConfirmDepositBtn.textContent = "Xác nhận đã thu cọc";
+      }
+    });
   }
 
   // ==========================================
@@ -489,12 +515,14 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!roomSelect) return;
     try {
       var res = await StaffAPI.getRooms();
-      availableRooms = Array.isArray(res.data) ? res.data : [];
+      availableRooms = Array.isArray(res.data) ? res.data.filter(function (room) { return room.is_active !== false; }) : [];
 
       var optionsHtml = availableRooms.map(function (room) {
+        var typeName = typeof StaffAPI !== "undefined" && StaffAPI.roomTypeName ? StaffAPI.roomTypeName(room) : (room.room_type || '');
+        var unavailable = room.status === 'maintenance' || room.is_active === false;
         return '<option value="' + Number(room.id) + '" data-price="' + Number(room.price_per_night) + '"' +
-          (room.status === 'maintenance' ? ' disabled' : '') + '>' +
-          escapeHTML(room.room_number + ' - ' + room.room_type) + ' (' + formatMoney(room.price_per_night) + '/đêm)' +
+          (unavailable ? ' disabled' : '') + '>' +
+          escapeHTML(room.room_number + ' - ' + typeName) + ' (' + formatMoney(room.price_per_night) + '/đêm)' +
           '</option>';
       }).join('');
 
@@ -676,8 +704,8 @@ document.addEventListener("DOMContentLoaded", function () {
       if (costPreviewBox) costPreviewBox.hidden = true;
       loadRoomsForSelect();
 
-      var todayStr = new Date().toISOString().split("T")[0];
-      var tomorrowStr = new Date(Date.now() + 86400000).toISOString().split("T")[0];
+      var todayStr = StaffAPI.hotelDateKey(0);
+      var tomorrowStr = StaffAPI.hotelDateKey(1);
 
       if (checkInInput) {
         checkInInput.min = todayStr;
@@ -695,8 +723,8 @@ document.addEventListener("DOMContentLoaded", function () {
   var closeDialogBtn = $("#close-dialog");
   if (closeDialogBtn) closeDialogBtn.addEventListener("click", function () { createDialog.close(); });
 
-  var cancelDialogBtn = $("#cancel-dialog");
-  if (cancelDialogBtn) cancelDialogBtn.addEventListener("click", function () { createDialog.close(); });
+  var closeCreateDialogBtn = $("#close-create-dialog");
+  if (closeCreateDialogBtn) closeCreateDialogBtn.addEventListener("click", function () { createDialog.close(); });
 
   var closeDetailBtn = $("#close-detail");
   if (closeDetailBtn) closeDetailBtn.addEventListener("click", function () { detailDialog.close(); });
@@ -704,42 +732,11 @@ document.addEventListener("DOMContentLoaded", function () {
   var closeDetailFooterBtn = $("#close-detail-footer");
   if (closeDetailFooterBtn) closeDetailFooterBtn.addEventListener("click", function () { detailDialog.close(); });
 
-  // Điều khiển chế độ API / Mock Mode
-  if (modeToggleBtn) {
-    modeToggleBtn.addEventListener("click", function () {
-      var isNowMock = StaffAPI.toggleMockMode();
-      showToast(isNowMock
-        ? "Đã bật: DỮ LIỆU MÔ PHỎNG / CHỜ TÍCH HỢP API."
-        : "Đã chuyển về: KẾT NỐI API BACKEND THẬT.");
-      fetchBookings();
-    });
-  }
-
-  if (switchToApiBtn) {
-    switchToApiBtn.addEventListener("click", function () {
-      StaffAPI.setMockMode(false);
-      showToast("Đã chuyển về kết nối API Backend thật.");
-      fetchBookings();
-    });
-  }
-
-  if (enableMockBtn) {
-    enableMockBtn.addEventListener("click", function () {
-      StaffAPI.setMockMode(true);
-      showToast("Đã bật DỮ LIỆU MÔ PHỎNG / CHỜ TÍCH HỢP API.");
-      fetchBookings();
-    });
-  }
-
   if (retryFetchBtn) {
     retryFetchBtn.addEventListener("click", function () {
       fetchBookings();
     });
   }
-
-  window.addEventListener("staff:mode-change", function () {
-    fetchBookings();
-  });
 
   // Sidebar toggle trên màn hình nhỏ
   var sidebarEl = $("#sidebar");

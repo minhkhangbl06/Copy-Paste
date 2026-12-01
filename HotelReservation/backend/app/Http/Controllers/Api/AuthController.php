@@ -90,7 +90,7 @@ class AuthController
             return $this->invalidCredentials();
         }
 
-        if ($user->status && $user->status !== 'ACTIVE') {
+        if (!$user->isActive()) {
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động.'

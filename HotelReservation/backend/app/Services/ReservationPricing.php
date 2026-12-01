@@ -6,8 +6,21 @@ use Carbon\CarbonInterface;
 
 class ReservationPricing
 {
+    public const MAX_STAY_NIGHTS = 30;
+
+    public static function assertValidStayNights(CarbonInterface $checkIn, CarbonInterface $checkOut): int
+    {
+        $nights = (int) $checkIn->copy()->startOfDay()->diffInDays($checkOut->copy()->startOfDay(), false);
+        if ($nights < 1 || $nights > self::MAX_STAY_NIGHTS) {
+            throw new \InvalidArgumentException('Số đêm lưu trú phải từ 1 đến ' . self::MAX_STAY_NIGHTS . ' đêm.');
+        }
+
+        return $nights;
+    }
+
     public static function nightlyRates(CarbonInterface $checkIn, CarbonInterface $checkOut, float $basePrice): array
     {
+        self::assertValidStayNights($checkIn, $checkOut);
         $nights = [];
         for ($date = $checkIn->copy(); $date->lt($checkOut); $date = $date->addDay()) {
             $rate = $date->isFriday() || $date->isSaturday() ? round($basePrice * 1.15, 2) : round($basePrice, 2);

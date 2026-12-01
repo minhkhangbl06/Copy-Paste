@@ -18,24 +18,34 @@ class LateCheckoutService
      */
     public function calculate(Booking $booking, ?Carbon $actualCheckoutTime = null): array
     {
-        $actualCheckoutTime = $actualCheckoutTime ?? now();
-        $standardCheckout = Carbon::parse($booking->check_out_date)->setTime(12, 0, 0);
+        $timezone = config('app.timezone', 'Asia/Ho_Chi_Minh');
+        $actualCheckoutTime = ($actualCheckoutTime ?? now())->copy()->timezone($timezone);
+        $checkoutDate = Carbon::parse($booking->check_out_date)->toDateString();
+        $standardCheckout = Carbon::createFromFormat('Y-m-d H:i:s', "{$checkoutDate} 12:00:00", $timezone);
 
-        // Lấy giá phòng 1 đêm (nếu có room relation hoặc booking_rooms hoặc tính từ total_room_amount)
-        $nightlyPrice = $booking->room?->price_per_night;
+        // Ưu tiên tổng giá phòng đã chốt trong booking_rooms (trừ phòng đã hủy); fallback sang room cho đơn cũ.
+        $nightlyPrice = null;
 
-        if ($nightlyPrice === null && $booking->relationLoaded('bookingRooms') && $booking->bookingRooms->isNotEmpty()) {
-            $nightlyPrice = (float) $booking->bookingRooms->sum('price_per_night');
-        } elseif ($nightlyPrice === null && $booking->exists && method_exists($booking, 'bookingRooms')) {
+        if ($booking->relationLoaded('bookingRooms') && $booking->bookingRooms->isNotEmpty()) {
+            $activeRooms = $booking->bookingRooms->filter(
+                fn ($br) => strtolower((string) $br->status) !== 'cancelled'
+            );
+            if ($activeRooms->isNotEmpty()) {
+                $nightlyPrice = (float) $activeRooms->sum('price_per_night');
+            }
+        } elseif ($booking->exists && method_exists($booking, 'bookingRooms')) {
             try {
-                if ($booking->bookingRooms()->exists()) {
-                    $nightlyPrice = (float) $booking->bookingRooms()->sum('price_per_night');
+                $activeQuery = $booking->bookingRooms()->whereRaw('LOWER(status) != ?', ['cancelled']);
+                if ($activeQuery->exists()) {
+                    $nightlyPrice = (float) $activeQuery->sum('price_per_night');
                 }
             } catch (\Throwable) {}
         }
 
         if ($nightlyPrice === null) {
-            $nightlyPrice = (float) ($booking->total_room_amount > 0 ? $booking->total_room_amount : 500000);
+            $nightlyPrice = $booking->room?->price_per_night !== null
+                ? (float) $booking->room->price_per_night
+                : (float) ($booking->total_room_amount > 0 ? $booking->total_room_amount : 500000);
         }
 
         if ($actualCheckoutTime->lte($standardCheckout->copy()->addMinutes(30))) {

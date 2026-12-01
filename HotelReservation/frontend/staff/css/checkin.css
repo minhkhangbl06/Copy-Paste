@@ -1,12 +1,5 @@
-/**
- * Hotel Reservation System - Check-in / Check-out Stylesheet
- * File: HotelReservation/frontend/staff/css/checkin.css
- * Author: Pham Quang Duy (Staff Frontend Lead)
- */
+/* Check-in / Check-out — Moss & Warm Ivory Tokens */
 
-/* ========================================================
-   SUMMARY STATS BANNER
-   ======================================================== */
 .checkin-summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -18,14 +11,14 @@
   flex-direction: column;
   padding: 18px 20px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-soft);
+  border: var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 .checkin-stat-card span {
   font-family: var(--font-display);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 .checkin-stat-card strong {
@@ -35,42 +28,38 @@
   margin: 6px 0 2px;
 }
 .checkin-stat-card small {
-  font-size: 11px;
-  color: var(--color-accent);
+  font-size: 12px;
+  color: var(--color-accent-text);
 }
 
-/* ========================================================
-   TABS NAVIGATION
-   ======================================================== */
 .checkin-tabs-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 20px;
-  border-bottom: 2px solid var(--color-border);
-  padding-bottom: 0;
+  border-bottom: 1px solid var(--color-border);
   flex-wrap: wrap;
 }
 .checkin-tabs {
   display: flex;
   gap: 8px;
-  margin-bottom: -2px;
+  margin-bottom: -1px;
 }
 .tab-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 18px;
+  padding: 10px 16px;
   background: transparent;
   border: none;
-  border-bottom: 3px solid transparent;
+  border-bottom: 2px solid transparent;
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 160ms ease;
+  transition: color 160ms var(--ease-ui), background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui);
 }
 .tab-button:hover {
   color: var(--color-ink);
@@ -85,87 +74,65 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
+  min-width: 22px;
+  height: 22px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: 9999px;
   font-size: 11px;
   font-weight: 700;
-  background: #e2e8f0;
-  color: #334155;
+  background: var(--color-soft);
+  color: var(--text-primary);
 }
 .tab-button.is-active .tab-badge {
   background: var(--color-ink);
-  color: #ffffff;
+  color: var(--color-surface);
 }
 
-/* ========================================================
-   ROOM STATUS BADGE IN TABLE
-   ======================================================== */
 .room-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
-  font-size: 11px;
+  padding: 4px 10px;
+  font-size: 12px;
   font-weight: 600;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
-.room-badge.room-ready {
-  background: #d4f3e3;
-  color: #0b6b3a;
-}
-.room-badge.room-dirty {
-  background: #fef3c7;
-  color: #92400e;
-}
-.room-badge.room-occupied {
-  background: #e0e7ff;
-  color: #3730a3;
-}
-.room-badge.room-maintenance {
-  background: #fee2e2;
-  color: #991b1b;
-}
+.room-badge.room-ready { background: var(--color-success-soft); color: var(--color-success); }
+.room-badge.room-dirty { background: var(--color-warning-soft); color: var(--color-warning); }
+.room-badge.room-occupied { background: var(--color-info-soft); color: var(--color-info); }
+.room-badge.room-maintenance { background: var(--color-destructive-soft); color: var(--color-destructive); }
 
-/* Action buttons */
 .btn-checkin-action {
-  background: #0f766e;
-  color: #ffffff;
+  background: var(--color-secondary);
+  color: var(--color-surface);
   border: none;
   padding: 6px 12px;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  border-radius: 2px;
-  transition: background 140ms ease;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms var(--ease-ui);
 }
-.btn-checkin-action:hover {
-  background: #115e59;
-}
+.btn-checkin-action:hover { background: var(--color-ink); }
 .btn-checkout-action {
   background: var(--color-ink);
-  color: #ffffff;
+  color: var(--color-surface);
   border: none;
   padding: 6px 12px;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  border-radius: 2px;
-  transition: opacity 140ms ease;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms var(--ease-ui);
 }
-.btn-checkout-action:hover {
-  opacity: 0.9;
-}
+.btn-checkout-action:hover { background: var(--color-ink-hover); }
 
-/* ========================================================
-   INVOICE / CHECKOUT MODAL DIALOG
-   ======================================================== */
 .checkout-receipt {
-  background: #fafafa;
-  border: 1px dashed var(--color-border);
+  background: var(--color-background);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
   padding: 20px;
   margin: 16px 0;
   font-family: var(--font-body);
@@ -174,30 +141,12 @@
   text-align: center;
   padding-bottom: 14px;
   margin-bottom: 14px;
-  border-bottom: 1px dashed var(--color-border);
+  border-bottom: 1px dashed var(--color-border-strong);
 }
-.receipt-header h3 {
-  margin: 0 0 4px;
-  font-family: var(--font-display);
-  font-size: 16px;
-  color: var(--color-ink);
-}
-.receipt-header p {
-  margin: 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-.receipt-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 6px 0;
-  font-size: 12px;
-}
-.receipt-row.subtotal {
-  border-top: 1px solid #e5e5e5;
-  margin-top: 6px;
-  padding-top: 10px;
-}
+.receipt-header h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 16px; color: var(--text-primary); }
+.receipt-header p { margin: 0; font-size: 12px; color: var(--text-secondary); }
+.receipt-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; }
+.receipt-row.subtotal { border-top: var(--border); margin-top: 6px; padding-top: 10px; }
 .receipt-row.total-due {
   border-top: 2px solid var(--color-ink);
   margin-top: 8px;
@@ -206,39 +155,30 @@
   font-weight: 700;
   color: var(--color-ink);
 }
-.receipt-discount {
-  color: #0b6b3a;
-}
-.receipt-late-fee {
-  color: #b91c1c;
-}
+.receipt-discount { color: var(--color-success); }
+.receipt-late-fee { color: var(--color-destructive); }
 
-.payment-method-group {
-  margin: 16px 0;
-}
+.payment-method-group { margin: 16px 0; }
 .payment-method-group label {
   display: block;
   font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   margin-bottom: 8px;
-  color: var(--color-ink);
+  color: var(--text-primary);
 }
-.payment-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
+.payment-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .payment-option-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  background: #ffffff;
+  padding: 10px 12px;
+  border: var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
   cursor: pointer;
-  font-size: 12px;
-  border-radius: 2px;
+  font-size: 13px;
+  transition: background-color 150ms var(--ease-ui), border-color 150ms var(--ease-ui);
 }
 .payment-option-label:hover {
   background: var(--color-soft);
@@ -246,10 +186,6 @@
 }
 
 @media (max-width: 800px) {
-  .checkin-summary-grid {
-    grid-template-columns: 1fr;
-  }
-  .payment-options {
-    grid-template-columns: 1fr;
-  }
+  .checkin-summary-grid { grid-template-columns: minmax(0, 1fr); }
+  .payment-options { grid-template-columns: minmax(0, 1fr); }
 }

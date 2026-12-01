@@ -1,10 +1,5 @@
-/**
- * Hotel Reservation System - Reports & Analytics Stylesheet
- * File: HotelReservation/frontend/staff/css/reports.css
- * Author: Pham Quang Duy (Staff Frontend Lead)
- */
+/* Reports & Analytics — Moss & Warm Ivory Tokens */
 
-/* ── RANGE FILTER TOOLBAR ── */
 .reports-toolbar {
   display: flex;
   align-items: center;
@@ -13,53 +8,47 @@
   margin-bottom: 24px;
   flex-wrap: wrap;
 }
-.range-tabs {
-  display: flex;
-  gap: 6px;
-}
+.range-tabs { display: flex; gap: 8px; }
 .range-tab-btn {
+  min-height: 36px;
   padding: 8px 16px;
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  color: #64748b;
+  background: var(--color-surface);
+  border: var(--border-strong);
+  color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 2px;
-  transition: all 140ms ease;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms var(--ease-ui), color 150ms var(--ease-ui), border-color 150ms var(--ease-ui);
 }
-.range-tab-btn:hover { background: #e2e8f0; color: var(--color-ink); }
+.range-tab-btn:hover { background: var(--color-soft); color: var(--color-ink); }
 .range-tab-btn.is-active {
   background: var(--color-ink);
-  color: #ffffff;
+  color: var(--color-surface);
   border-color: var(--color-ink);
 }
-.report-last-update {
-  font-size: 11px;
-  color: var(--text-secondary);
-}
+.report-last-update { font-size: 12px; color: var(--text-secondary); }
 
-/* ── KPI CARDS ── */
 .kpi-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 .kpi-card {
   display: flex;
   flex-direction: column;
   padding: 18px 20px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-soft);
+  border: var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 .kpi-label {
   font-family: var(--font-display);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 .kpi-value {
@@ -69,44 +58,42 @@
   color: var(--color-ink);
   margin: 8px 0 4px;
 }
-.kpi-sub {
-  font-size: 11px;
-  color: var(--color-accent);
-}
-.kpi-card.kpi-green  .kpi-value { color: #059669; }
-.kpi-card.kpi-blue   .kpi-value { color: #2563eb; }
-.kpi-card.kpi-orange .kpi-value { color: #d97706; }
+.kpi-sub { font-size: 12px; color: var(--color-accent-text); }
+.kpi-card.kpi-green .kpi-value { color: var(--color-success); }
+.kpi-card.kpi-blue .kpi-value { color: var(--color-ink); }
+.kpi-card.kpi-orange .kpi-value { color: var(--color-warning); }
 
-/* ── CHART PANELS ── */
+.revenue-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: relative; }
+.revenue-info summary { list-style: none; font-size: 18px; line-height: 18px; }
+.revenue-info summary::-webkit-details-marker { display: none; }
+.revenue-info summary, .revenue-details summary { cursor: pointer; color: var(--color-ink); }
+.revenue-info summary:focus-visible, .revenue-details summary:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; border-radius: 2px; }
+.revenue-info p { position: absolute; z-index: 1; top: 100%; left: 0; right: 0; margin: 8px 0 0; padding: 12px; background: var(--color-surface); border: var(--border-strong); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); font-size: 12px; line-height: 1.5; }
+#kpi-revenue { overflow-wrap: anywhere; }
+#kpi-revenue-warning { margin: 8px 0 0; color: var(--color-warning); font-size: 12px; line-height: 1.5; font-weight: 600; }
+.revenue-details { margin-top: 10px; font-size: 12px; line-height: 1.5; }
+.revenue-details p { margin: 8px 0; }
+.revenue-details dl { margin: 0; }
+.revenue-details dl div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; }
+.revenue-details dd { margin: 0; font-weight: 600; }
+
 .reports-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-bottom: 28px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
 }
-
 .chart-panel {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-soft);
+  border: var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
   padding: 24px;
 }
-.chart-panel-header {
-  margin-bottom: 20px;
-}
-.chart-panel-header h3 {
-  margin: 0 0 4px;
-  font-family: var(--font-display);
-  font-size: 15px;
-  color: var(--color-ink);
-}
-.chart-panel-header p {
-  margin: 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
+.chart-panel-header { margin-bottom: 20px; }
+.chart-panel-header h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 16px; color: var(--text-primary); }
+.chart-panel-header p { margin: 0; font-size: 13px; color: var(--text-secondary); }
 
-/* ── BAR CHART (CSS) ── */
 .bar-chart-container {
   display: flex;
   align-items: flex-end;
@@ -114,125 +101,79 @@
   gap: 8px;
   height: 160px;
   padding-bottom: 4px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border);
 }
 .bar-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 8px;
   flex: 1;
+  height: 100%;
+}
+.bar-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  min-height: 0;
 }
 .bar-segment {
   width: 100%;
   min-height: 4px;
   background: var(--color-ink);
-  border-radius: 2px 2px 0 0;
-  transition: height 400ms ease;
+  border-radius: 4px 4px 0 0;
 }
-.bar-segment.bar-secondary { background: #708090; }
-.bar-label-top {
-  font-size: 10px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: var(--color-ink);
-  margin-bottom: 2px;
-}
-.bar-label-bottom {
-  font-size: 10px;
-  color: var(--text-secondary);
-  text-align: center;
-  word-break: break-all;
-}
-.bar-chart-legend {
-  display: flex;
-  gap: 16px;
-  margin-top: 12px;
-  flex-wrap: wrap;
-}
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-.legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-}
+.bar-segment.bar-secondary { background: var(--color-accent); }
+.bar-label-top { font-size: 12px; font-family: var(--font-display); font-weight: 700; color: var(--color-ink); }
+.bar-label-bottom { font-size: 12px; color: var(--text-secondary); text-align: center; word-break: break-word; }
+.bar-chart-legend { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; }
 
-/* ── DONUT / PIE CHART (SVG approach via CSS segments) ── */
-.donut-wrap {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-.donut-svg {
-  flex-shrink: 0;
-}
-.donut-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.donut-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-}
-.donut-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-.donut-legend-item strong { font-size: 14px; color: var(--color-ink); }
+.donut-wrap { display: flex; align-items: center; gap: 24px; }
+.donut-svg { flex-shrink: 0; }
+.donut-legend { display: flex; flex-direction: column; gap: 10px; }
+.donut-legend-item { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.donut-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.donut-legend-item strong { font-size: 14px; color: var(--text-primary); }
 
-/* ── BOOKING STATUS TABLE ── */
-.report-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
+.report-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .report-table th {
-  padding: 9px 12px;
+  padding: 10px 12px;
   text-align: left;
   font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  border-bottom: 2px solid var(--color-border);
-  background: #f9fafb;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: var(--border-strong);
+  background: var(--color-soft);
 }
 .report-table td {
-  padding: 11px 12px;
-  border-bottom: 1px solid #f1f5f9;
-  color: var(--color-ink);
+  padding: 12px;
+  border-bottom: var(--border);
+  color: var(--text-primary);
 }
 .report-progress-bar {
   height: 8px;
-  background: #e2e8f0;
-  border-radius: 4px;
+  background: var(--color-soft);
+  border-radius: 9999px;
   overflow: hidden;
   margin-top: 4px;
 }
 .report-progress-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 9999px;
   background: var(--color-ink);
 }
 
 @media (max-width: 1100px) {
-  .reports-grid { grid-template-columns: 1fr; }
+  .reports-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
-  .kpi-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .kpi-row { grid-template-columns: 1fr; }
+  .kpi-row { grid-template-columns: minmax(0, 1fr); }
 }

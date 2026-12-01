@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Room;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class BookingApiTest extends TestCase
@@ -16,6 +18,7 @@ class BookingApiTest extends TestCase
         parent::setUp();
 
         $this->travelTo(now()->setDate(2026, 11, 10)->setTime(14, 0));
+        Sanctum::actingAs(User::factory()->create(['role' => 'guest']));
     }
 
     public function test_availability_excludes_overlaps_and_maintenance_but_allows_adjacent_stays(): void
@@ -92,10 +95,15 @@ class BookingApiTest extends TestCase
     {
         $room = $this->room('101');
         $id = $this->book([$room->id], '2026-11-11', '2026-11-13')->assertCreated()->json('data.id');
+        Booking::findOrFail($id)->forceFill([
+            'deposit_received_at' => now(),
+            'deposit_paid_amount' => 500000,
+        ])->save();
 
         $this->postJson("/api/bookings/{$id}/cancel")
             ->assertOk()
             ->assertJsonPath('data.refund_rate', '50%')
+            ->assertJsonPath('data.deposit_paid', 500000)
             ->assertJsonPath('data.refund_amount', 250000);
 
         $this->assertDatabaseHas('bookings', ['id' => $id, 'status' => 'cancelled']);

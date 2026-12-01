@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#214235">
+  <meta name="description" content="Danh mục dịch vụ - Hotel Reservation Staff">
+  <title>Danh mục dịch vụ | Hotel Reservation Staff</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/service-catalog.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/service-catalog.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Bỏ qua điều hướng</a>
+  <div class="staff-layout">
+    <aside class="sidebar" id="sidebar" aria-label="Điều hướng chính">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">H</span>
+        <span class="brand-copy">
+          <strong>Copy Paste Hotel</strong>
+          <small>Quản lý vận hành</small>
+        </span>
+      </a>
+      <div class="sidebar-section">
+        <p class="sidebar-label">Menu chính</p>
+        <nav class="side-nav">
+          <a class="nav-link is-active" href="service-catalog.html" aria-current="page"><span class="nav-icon" aria-hidden="true">☷</span><span>Danh mục dịch vụ</span></a>
+          <a class="nav-link" href="rooms.html"><span class="nav-icon" aria-hidden="true">▦</span><span>Quản lý phòng</span></a>
+
+          <a class="nav-link" href="index.html">
+            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span>Dashboard</span>
+          </a>
+          <a class="nav-link" href="bookings.html">
+            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><span>Quản lý đặt phòng</span>
+          </a>
+          <a class="nav-link" href="checkin.html">
+            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg></span><span>Check-in / Check-out</span>
+          </a>
+          <a class="nav-link" href="housekeeping.html">
+            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 001 1h12a1 1 0 001-1V9.5"/></svg></span><span>Housekeeping Board</span>
+          </a>
+          <a class="nav-link" href="services.html">
+            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15h16"/><path d="M6 15a6 6 0 0112 0"/><line x1="12" y1="6" x2="12" y2="9"/><line x1="3" y1="19" x2="21" y2="19"/></svg></span><span>Dịch vụ phòng</span>
+          </a>
+          <a class="nav-link" href="billing.html">
+            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v18l-3-2-2.5 2L12 19l-2.5 2L7 19l-3 2V3z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span><span>Hóa đơn</span>
+          </a>
+          <a class="nav-link" href="reports.html">
+            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span>Báo cáo</span>
+          </a>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="help-card">
+          <span class="help-icon" aria-hidden="true">?</span>
+          <div>
+            <strong>Cần hỗ trợ?</strong>
+            <p>Liên hệ quản trị viên hệ thống.</p>
+          </div>
+        </div>
+        <div class="sidebar-user">
+          <div class="avatar" aria-hidden="true">D</div>
+          <div class="user-copy">
+            <strong>Phạm Quang Duy</strong>
+            <span>Front Desk / Staff</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button menu-toggle" id="menu-toggle" type="button" aria-label="Mở hoặc đóng menu" aria-expanded="false" aria-controls="sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
+          <div class="breadcrumb">
+            <a href="index.html">Staff</a>
+            <span class="breadcrumb-separator">/</span>
+            <strong>Danh mục dịch vụ</strong>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="today-label" id="today-label">Hôm nay</span>
+          <div class="topbar-profile">
+            <div class="avatar avatar-small" aria-hidden="true">D</div>
+            <div class="user-copy">
+              <strong>Duy</strong>
+              <span>Front Desk</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-content" id="main-content">
+        <section class="page-heading"><div><h1>Danh mục dịch vụ</h1><p class="page-description">Giá mới áp dụng cho đơn mới. Ngừng phục vụ vẫn giữ các đơn đã có.</p></div><button class="button button-primary" id="catalog-add" type="button" disabled>Thêm dịch vụ</button></section>
+        <section class="panel catalog-panel">
+          <form id="catalog-filters" class="catalog-filters" aria-label="Lọc dịch vụ">
+            <label>Tên<input name="search" type="search" maxlength="255" placeholder="Tìm tên dịch vụ"></label>
+            <label>Nhóm<select name="category" id="catalog-category-filter"><option value="">Tất cả nhóm</option></select></label>
+            <label>Tình trạng<select name="is_available"><option value="">Tất cả</option><option value="1">Đang phục vụ</option><option value="0">Ngừng phục vụ</option></select></label>
+            <button class="button" type="submit">Lọc / tải lại</button>
+          </form>
+          <p id="catalog-feedback" role="status" aria-live="polite">Đang tải…</p>
+          <div class="catalog-table-wrap"><table><thead><tr><th>Tên</th><th>Nhóm</th><th>Giá</th><th>Đơn vị</th><th>Tình trạng</th><th>Thao tác</th></tr></thead><tbody id="catalog-rows"></tbody></table></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+  <dialog id="catalog-dialog" aria-labelledby="catalog-title">
+    <form id="catalog-form">
+      <h2 id="catalog-title">Thêm dịch vụ</h2>
+      <label>Tên dịch vụ<input name="name" id="catalog-name" required maxlength="255" aria-describedby="catalog-identity-reason"></label>
+      <label>Đơn vị<input name="unit" id="catalog-unit" required maxlength="50" value="lần" aria-describedby="catalog-identity-reason"></label>
+      <p id="catalog-identity-reason" class="catalog-reason"></p>
+      <label>Nhóm<input name="category" maxlength="100" list="catalog-groups"></label><datalist id="catalog-groups"></datalist>
+      <label>Giá<input name="price" required type="number" min="0" max="9999999999.99" step="0.01"></label>
+      <p>Giá mới chỉ áp dụng cho đơn mới.</p>
+      <label>Mô tả<textarea name="description" rows="3"></textarea></label>
+      <label>Tình trạng<select name="is_available"><option value="1">Đang phục vụ</option><option value="0">Ngừng phục vụ</option></select></label>
+      <p id="catalog-form-error" role="alert"></p>
+      <div class="catalog-actions"><button class="button" id="catalog-close" type="button">Đóng</button><button class="button button-primary" type="submit">Lưu dịch vụ</button></div>
+    </form>
+  </dialog>
+  <dialog id="catalog-confirm-dialog" aria-labelledby="catalog-confirm-title" aria-describedby="catalog-confirm-description">
+    <h2 id="catalog-confirm-title">Xác nhận</h2><p id="catalog-confirm-description"></p><p id="catalog-confirm-error" role="alert"></p>
+    <div class="catalog-actions"><button class="button" id="catalog-cancel" type="button" autofocus>Giữ lại</button><button class="button button-primary" id="catalog-confirm" type="button">Xác nhận</button></div>
+  </dialog>
+</body>
+</html>

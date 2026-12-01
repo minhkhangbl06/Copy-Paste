@@ -28,7 +28,28 @@
     }
     return payload?.data ?? payload;
   }
-  const date = value => typeof value === "string" ? value.slice(0, 10) : "";
+  const date = value => {
+    if (typeof value !== "string" || !value.trim()) return "";
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    if (/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+      const parsed = new Date(trimmed);
+      if (!Number.isNaN(parsed.getTime())) {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(parsed);
+      }
+    }
+    return trimmed.slice(0, 10);
+  };
+  const roomType = room => {
+    const raw = room?.room_type;
+    if (raw && typeof raw === "object") return String(raw.name || raw.title || "");
+    return raw ? String(raw) : String(room?.room_type_detail?.name || "");
+  };
   const money = value => value === null || value === undefined || !Number.isFinite(Number(value)) ? "Chưa có thông tin" : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(value));
   function allocations(booking) {
     if (Array.isArray(booking.booking_rooms) && booking.booking_rooms.length) return booking.booking_rooms;
@@ -48,5 +69,5 @@
   }
   const bookingLabels = { pending: "Chờ xác nhận", confirmed: "Đã xác nhận", checked_in: "Đang lưu trú", checked_out: "Đã trả phòng", cancelled: "Đã hủy" };
   const depositLabels = { unpaid: "Chưa nhận cọc", pending: "Chờ xác nhận cọc", paid: "Đã nhận cọc", confirmed: "Đã nhận cọc", partially_paid: "Đã nhận một phần cọc", refunded: "Đã hoàn cọc", not_required: "Không yêu cầu cọc" };
-  window.GuestAPI = Object.freeze({ request, date, money, allocations, groupItems, bookingLabels, depositLabels });
+  window.GuestAPI = Object.freeze({ request, date, roomType, money, allocations, groupItems, bookingLabels, depositLabels });
 })();

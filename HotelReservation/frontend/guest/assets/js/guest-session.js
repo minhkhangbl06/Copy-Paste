@@ -14,7 +14,7 @@
     } catch { return new URL(home); }
   }
   function authURL(page = "login", target = window.location.href) {
-    const url = new URL("auth/" + (["login", "register", "forgot-password", "reset-password"].includes(page) ? page : "login") + ".html", root);
+    const url = new URL("auth/" + (["login", "register"].includes(page) ? page : "login") + ".html", root);
     const back = safeReturn(target);
     url.searchParams.set("returnTo", back.pathname.slice(root.pathname.length) + back.search + back.hash);
     return url;

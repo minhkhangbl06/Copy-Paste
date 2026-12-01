@@ -87,6 +87,17 @@ test("redirects reject external paths and preserve multi-room selection", () => 
   assert.equal(url.searchParams.get("roomIds"), "1,2"); assert.equal(url.searchParams.has("password"), false);
 });
 
+test("authURL falls back to login for removed recovery pages and keeps safe return navigation", () => {
+  const p = page(() => authenticated());
+  for (const name of ["forgot-password", "reset-password", "unknown"]) {
+    const url = p.session.authURL(name, "pages/booking.html?roomIds=1%2C2&password=discard#details");
+    assert.equal(url.pathname, "/guest/auth/login.html");
+    assert.equal(url.searchParams.get("returnTo"), "pages/booking.html?roomIds=1%2C2#details");
+    assert.equal(p.session.authURL(name, "https://evil.example/").searchParams.get("returnTo"), "index.html");
+  }
+  for (const name of ["login", "register"]) assert.equal(p.session.authURL(name).pathname, "/guest/auth/" + name + ".html");
+});
+
 test("invoice lines stay with the selected booking room; shared charges stay separate", () => {
   const p = page(() => authenticated());
   const groups = p.api.groupItems([
@@ -97,4 +108,12 @@ test("invoice lines stay with the selected booking room; shared charges stay sep
   assert.equal(groups.length, 3); assert.equal(groups[0].items[0].amount, "50000");
   assert.equal(groups[1].items[0].amount, "900000"); assert.equal(groups[2].room, null);
   assert.equal(p.api.money(null), "Chưa có thông tin");
+});
+
+test("dates avoid UTC off-by-one shift and roomType extracts string names", () => {
+  const p = page(() => authenticated());
+  assert.equal(p.api.date("2026-11-27"), "2026-11-27");
+  assert.equal(p.api.date("2026-11-26T17:00:00.000000Z"), "2026-11-27");
+  assert.equal(p.api.roomType({ room_type: { name: "Standard Single" } }), "Standard Single");
+  assert.equal(p.api.roomType({ room_type: "Deluxe Double" }), "Deluxe Double");
 });

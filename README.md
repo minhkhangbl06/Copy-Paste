@@ -1,106 +1,285 @@
-# 🏨 Hotel Reservation System - Full Backend Module
-**Môn học:** Công nghệ phần mềm - Đại học Tôn Đức Thắng (TDTU)  
-**Đề tài 14:** Hospitality Industry - Hotel Management Platform  
-**Công nghệ:** PHP 8.2+ / Laravel 12 / MySQL 8.0 / Docker  
-**Thành viên phụ trách Backend Service & Billing:** Lê Minh Khang  
+﻿# Hotel Reservation & Guest Service Management Platform
 
----
+Đồ án nhóm môn **Công nghệ phần mềm — Đại học Tôn Đức Thắng (TDTU)**, đề tài 14, lĩnh vực khách sạn.
 
-## 📑 Danh mục tài liệu kỹ thuật & UML Diagrams (`docs/`)
-Hệ thống cung cấp đầy đủ tài liệu thiết kế kiến trúc chuẩn UML (PDF) phục vụ báo cáo:
-- **[Class Diagram - Module Billing & Service](file:///c:/Users/khang/Desktop/Copy-Paste/docs/uml-class-diagram.pdf)** (`docs/uml-class-diagram.pdf`):
-  Thể hiện kiến trúc 3 tầng **Controller &rarr; Service &rarr; Model**:
-  - **Controller**: `InvoiceController`, `ServiceOrderController`.
-  - **Service**: `InvoiceCalculationService`, `LateCheckoutService`.
-  - **Model & Entities**: `Invoice`, `InvoiceItem`, `ServiceOrder`, `ServiceOrderItem`, `Service`, `Payment`, `Booking`, `Room`.
-- **[Sequence Diagram - Luồng Checkout & Billing](file:///c:/Users/khang/Desktop/Copy-Paste/docs/uml-sequence-checkout.pdf)** (`docs/uml-sequence-checkout.pdf`):
-  Mô hình hóa chi tiết luồng nghiệp vụ tương tác tuần tự 5 giai đoạn:
-  1. **Guest Check-out**: Khách yêu cầu trả phòng & hệ thống tổng hợp bảng kê chi phí (`Invoice Preview`).
-  2. **Phát hành hóa đơn**: Khởi tạo bản ghi hóa đơn chính thức và chi tiết từng đêm phòng/dịch vụ/phụ thu.
-  3. **Thanh toán**: Tiếp nhận thanh toán (tiền mặt/thẻ/chuyển khoản) và cập nhật biên lai.
-  4. **Đóng hóa đơn**: Kiểm tra điều kiện thu đủ tiền (BR Rule chặn đóng hóa đơn nếu chưa thanh toán đủ), hoàn tất check-out.
-  5. **Housekeeping task**: Kích hoạt trạng thái phòng sang `dirty` để nhân viên buồng phòng dọn dẹp, sau đó chuyển `clean`/`available`.
+Hệ thống gồm Laravel REST API và hai giao diện Guest/Staff viết bằng HTML, CSS, JavaScript thuần. Guest tìm phòng, đặt nhiều phòng/nhiều đêm và gọi dịch vụ; Staff xử lý đặt phòng, cọc, nhận/trả phòng, dịch vụ, hóa đơn và buồng phòng.
 
----
+## Công nghệ và yêu cầu
 
-## 🐳 Khởi chạy nhanh bằng Docker Compose (Khuyên dùng)
+- **Backend:** PHP 8.2+, Composer, Laravel 12, Laravel Sanctum.
+- **Database local mặc định:** SQLite; PHP cần bật `pdo_sqlite` và `sqlite3`.
+- **Frontend:** HTML/CSS/JavaScript thuần, phục vụ bằng HTTP server hoặc VS Code Live Server.
+- **Kiểm thử frontend:** Node.js/npm, Playwright và Chromium.
 
-Hệ thống được đóng gói hoàn chỉnh bằng Docker Compose gồm 2 container kết nối mạng nội bộ:
-- **`app` (PHP 8.2 + Laravel)**: Tự động kết nối cơ sở dữ liệu, chạy migration, nạp toàn bộ seed data mẫu và khởi chạy máy chủ API tại port `8000`.
-- **`db` (MySQL 8.0)**: Cơ sở dữ liệu quan hệ với cơ chế Healthcheck, lưu trữ dữ liệu bền vững qua Docker Volume `mysql_data`.
+Guest/Staff không cần chạy `npm run dev` hoặc build Vite để sử dụng các trang HTML hiện có. Node/npm dùng cho các bộ kiểm thử JavaScript/Playwright.
 
-### 1. Khởi động toàn bộ hệ thống:
-```bash
-docker compose up -d --build
+## Cấu trúc mã nguồn
+
+```text
+Copy-Paste/                         # Thư mục gốc repository (tên có thể khác khi clone)
+├── .github/workflows/              # GitHub Actions
+├── HotelReservation/
+│   ├── backend/                    # Laravel API
+│   │   ├── app/
+│   │   │   ├── Console/            # Lệnh đối soát dữ liệu
+│   │   │   ├── Http/               # Controllers, middleware
+│   │   │   ├── Models/
+│   │   │   ├── Policies/
+│   │   │   └── Services/           # Booking, vòng đời lưu trú, giá, hóa đơn, guard phòng
+│   │   ├── bootstrap/
+│   │   ├── config/
+│   │   ├── database/
+│   │   │   ├── migrations/         # Schema thực thi chính thức
+│   │   │   └── seeders/            # Tài khoản và dữ liệu mẫu
+│   │   ├── public/
+│   │   ├── resources/
+│   │   ├── routes/api.php          # Endpoint REST API
+│   │   ├── storage/                # File upload, log, cache tại máy
+│   │   ├── tests/
+│   │   │   ├── Feature/
+│   │   │   ├── Unit/
+│   │   │   └── Api/                # Playwright API tests
+│   │   ├── .env.example
+│   │   ├── artisan
+│   │   ├── composer.json
+│   │   ├── phpunit.xml
+│   │   ├── setup.bat               # Cài dependency và migrate, không seed
+│   │   └── reset-demo.bat          # Reset DB demo, có xác nhận
+│   ├── frontend/
+│   │   ├── guest/
+│   │   │   ├── assets/             # CSS, JS, ảnh Guest; cấu hình guest-config.js
+│   │   │   ├── auth/               # Đăng nhập, đăng ký
+│   │   │   ├── components/
+│   │   │   ├── css/ và js/         # Các tài nguyên bổ sung hiện có
+│   │   │   ├── pages/              # Phòng, booking, dịch vụ, hóa đơn, hồ sơ
+│   │   │   ├── tests/
+│   │   │   └── index.html
+│   │   └── staff/
+│   │       ├── css/, js/, tests/
+│   │       ├── index.html          # Dashboard; quản trị hạng phòng và ảnh
+│   │       ├── login.html
+│   │       ├── bookings.html
+│   │       ├── checkin.html
+│   │       ├── housekeeping.html
+│   │       ├── services.html       # Xử lý đơn dịch vụ
+│   │       ├── service-catalog.html # Quản lý danh mục dịch vụ
+│   │       ├── rooms.html          # Quản lý phòng cụ thể
+│   │       ├── billing.html
+│   │       └── reports.html
+│   ├── design-system/copy-paste-hotel/ # Tokens CSS/JSON và hướng dẫn thiết kế
+│   └── README.md
+├── API.md                          # Endpoint, quyền, quy tắc và checklist
+├── PROJECT_CONTEXT.md              # Kiến trúc và nhật ký dự án
+├── hotel_database_sqlserver.sql    # Thiết kế SQL Server tham khảo
+├── erd_done.drawio.png              # Sơ đồ dữ liệu tham khảo
+└── README.md
 ```
 
-### 2. Kiểm tra log khởi động:
-```bash
+Cây trên liệt kê các phần chính, không bao gồm toàn bộ file. `vendor/`, `node_modules/`, `.env`, database local và ảnh upload là dữ liệu/dependency tại máy, không phải mã cần đưa lên Git. Migrations Laravel là nguồn schema chính thức; file SQL Server không dùng thay migrations để khởi chạy local.
+
+## Chạy dự án đã cài đặt
+
+Nếu máy đã có dependency, `.env` và database đang sử dụng, chỉ cần bật backend và frontend. **Không cần chạy lại setup, seed hoặc reset mỗi lần mở dự án.**
+
+### Terminal 1 — Backend
+
+Mở terminal tại thư mục gốc repository:
+
+```powershell
+cd HotelReservation/backend
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Giữ terminal này chạy. API ở `http://127.0.0.1:8000/api`.
+
+### Frontend — chọn một trong hai cách
+
+**Cách 1: VS Code Live Server.** Mở file `HotelReservation/frontend/guest/index.html` hoặc `HotelReservation/frontend/staff/login.html`, chọn **Open with Live Server**. Đường dẫn phụ thuộc thư mục workspace/server root:
+
+| Server root | Guest | Staff |
+| --- | --- | --- |
+| `HotelReservation/frontend` | `/guest/index.html` | `/staff/login.html` |
+| Gốc repository | `/HotelReservation/frontend/guest/index.html` | `/HotelReservation/frontend/staff/login.html` |
+
+Giữ phần host/cổng mà Live Server mở, ví dụ `127.0.0.1:5500` hoặc `127.0.0.1:5501`.
+
+**Cách 2: PHP HTTP server.** Mở terminal thứ hai tại gốc repository:
+
+```powershell
+php -S 127.0.0.1:5500 -t HotelReservation/frontend
+```
+
+Sau đó truy cập:
+
+- Guest: <http://127.0.0.1:5500/guest/index.html>
+- Staff: <http://127.0.0.1:5500/staff/login.html>
+
+Không mở trang bằng `file://`. Nếu cổng 5500 bận, có thể đổi thành 5501 và dùng cổng đó trên trình duyệt. Cổng frontend độc lập với API 8000.
+
+Cấu hình địa chỉ API dùng chung tại:
+
+- Guest: [guest-config.js](HotelReservation/frontend/guest/assets/js/guest-config.js), biến `window.GUEST_API_BASE_URL`.
+- Staff: [config.js](HotelReservation/frontend/staff/js/config.js), biến `window.STAFF_API_BASE_URL`.
+
+Cả hai mặc định là `http://127.0.0.1:8000/api`. Chỉ sửa khi địa chỉ backend thay đổi, không cần sửa khi riêng cổng frontend đổi.
+
+## Cài đặt lần đầu trên Windows
+
+Các lệnh dưới chạy bằng PowerShell, bắt đầu từ gốc repository. Chuẩn bị PHP, Composer trước.
+
+```powershell
+cd HotelReservation/backend
+.\setup.bat
+```
+
+Script tự chuyển vào thư mục backend, tạo `.env` nếu chưa có, chạy `composer install`, tạo APP_KEY cho môi trường mới, tạo file SQLite nếu thiếu và chạy `php artisan migrate --force`. Script **không nạp dữ liệu mẫu**, không khởi động server. `.env` có sẵn và APP_KEY được giữ nguyên.
+
+Mặc định `.env.example` chọn SQLite. Nếu dùng DB khác, chuẩn bị `.env` và kiểm tra DB đích trước khi chạy setup/migration. Nếu script báo lỗi, xử lý lỗi trước khi tiếp tục.
+
+**Chỉ với database demo mới:** sau khi setup thành công, nạp tài khoản/phòng/dịch vụ mẫu:
+
+```powershell
+php artisan db:seed
+```
+
+Sau đó bật backend/frontend theo mục phía trên. Không chạy lại seed trên database đang dùng để khôi phục tài khoản: seeder có thể cập nhật dữ liệu hiện có.
+
+### Khi cập nhật mã có migration mới
+
+Sao lưu database và ảnh upload trước, giữ `.env`/APP_KEY đang dùng. Từ backend:
+
+```powershell
+composer install
+php artisan migrate
+```
+
+`migrate` khác reset, nhưng một số migration vẫn thay đổi dữ liệu: khởi tạo cọc thực nhận cho booking đã xác nhận thu cọc, hoặc dừng nâng cấp khi mã giao dịch bị trùng. Xem chi tiết ở [API.md](API.md) và các migration trước khi nâng cấp database đang có dữ liệu.
+
+**Reset demo là thao tác riêng:** `.\reset-demo.bat` hoặc `php artisan migrate:fresh --seed` sẽ xóa các bảng và dữ liệu trong DB đích. Chỉ dùng khi chủ động muốn làm lại database demo; không dùng để khởi chạy thường ngày hoặc cập nhật schema. Database và ảnh upload không nằm trong bản sao mã GitHub, cần sao lưu riêng.
+
+## Tài khoản mẫu
+
+Sau khi chạy `DatabaseSeeder`, các tài khoản sau dùng mật khẩu **`Password@123`**:
+
+| Vai trò | Email |
+| --- | --- |
+| Guest 1 | `guest@hotel.example.test` |
+| Guest 2 | `guest2@hotel.example.test` |
+| Lễ tân | `receptionist@hotel.example.test` |
+| Thu ngân | `billing@hotel.example.test` |
+| Nhân viên dịch vụ | `service@hotel.example.test` |
+| Buồng phòng | `housekeeping@hotel.example.test` |
+| Admin | `admin@hotel.example.test` |
+
+Có thêm `admin@hotel.com` với mật khẩu `password`. Tên hiển thị “Admin/Manager” của Admin không có nghĩa là hai vai trò: tài khoản mẫu đó có role `admin`; seeder hiện không tạo Manager riêng.
+
+Seed khai báo 10 phòng `101, 102, 103, 201, 202, 203, 301, 302, 401, 402`, 5 hạng phòng và dữ liệu nghiệp vụ mẫu. Database đang dùng có thể khác seed. Ảnh hạng phòng chưa có sẵn: Admin upload tại Dashboard; bộ ảnh dùng chung cho các phòng cùng hạng.
+
+## Các chức năng hiện có
+
+- **Guest:** tìm phòng theo ngày/hạng, chọn nhiều phòng theo sức chứa, đặt nhiều đêm, xem cọc và hướng dẫn demo, xem booking/hóa đơn, gọi dịch vụ.
+- **Staff:** xác nhận cọc thủ công, check-in, gọi nhiều món trong một đơn theo phòng, xử lý dịch vụ, thu từng phần/tất toán, checkout và dọn phòng.
+- **Quản lý phòng:** thêm/sửa, tìm/lọc, ngừng/kích hoạt và xóa phòng chưa sử dụng. Lịch sử liên quan được bảo vệ; đổi giá chỉ áp dụng cho lần đặt mới theo các guard hiện có.
+- **Danh mục dịch vụ:** thêm/sửa, ngừng/kích hoạt, xóa dịch vụ chưa dùng. Tên/đơn vị bị khóa khi có lịch sử; giá đơn cũ giữ nguyên khi đổi giá danh mục.
+- **Dashboard Admin:** quản lý hạng phòng, ảnh đại diện/bộ ảnh theo hạng và ảnh giới thiệu trang chủ. Manager chưa có các panel này trên UI; middleware API hiện có cơ chế kế thừa quyền Admin.
+- **Báo cáo:** tiền thu toàn thời gian từ lượt lưu trú đã hoàn tất, gồm cọc xác nhận, thanh toán hóa đơn và dịch vụ trả riêng. Lượt thiếu/lệch chứng từ được đánh dấu cần đối soát.
+
+Danh sách endpoint, quyền và quy tắc chi tiết xem [API.md](API.md). `services.html` xử lý **đơn dịch vụ**, còn `service-catalog.html` quản lý **các món/dịch vụ trong danh mục**.
+
+## Kiểm thử
+
+### Backend — PHPUnit
+
+Từ gốc repository:
+
+```powershell
+cd HotelReservation/backend
+php artisan test --compact
+```
+
+`phpunit.xml` cấu hình SQLite `:memory:` và môi trường testing. Không dùng cấu hình cache/env trỏ về database demo khi chạy test.
+
+### Frontend — Node và Chromium
+
+Từ gốc repository, cài dependency và Chromium một lần:
+
+```powershell
+npm --prefix HotelReservation/backend/tests/Api ci
+Push-Location HotelReservation/backend/tests/Api
+npx playwright install chromium
+Pop-Location
+```
+
+Sau đó chạy toàn bộ test Guest/Staff:
+
+```powershell
+if (-not $env:TEMP) { $env:TEMP = [System.IO.Path]::GetTempPath() }
+node --test HotelReservation/frontend/guest/tests/*.test.cjs HotelReservation/frontend/staff/tests/*.test.cjs
+```
+
+Một số test mở Chromium với API mock; chúng không chứng minh browser nối Laravel thật. Test ảnh hiện dùng biến `TEMP`; trên Linux cần đặt biến này tới thư mục tạm. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` là tùy chọn nếu cần dùng Chromium đã cài tại máy, không đưa đường dẫn cá nhân vào repo.
+
+### Playwright API với Laravel thật
+
+Bộ test ở `backend/tests/Api` chạy server riêng cổng **8081**. Chạy trong terminal PowerShell riêng, từ gốc repo, dùng database tạm:
+
+```powershell
+cd HotelReservation/backend
+$apiTestDb = Join-Path ([System.IO.Path]::GetTempPath()) ("hotel-api-" + [guid]::NewGuid().ToString('N') + '.sqlite')
+New-Item -ItemType File -Path $apiTestDb | Out-Null
+$env:APP_ENV = 'testing'
+$env:DB_CONNECTION = 'sqlite'
+$env:DB_DATABASE = $apiTestDb
+$env:DB_URL = ''
+php artisan migrate --seed --force
+if ($LASTEXITCODE -ne 0) { throw 'Test database migration failed' }
+npm --prefix tests/Api ci
+npm --prefix tests/Api test
+```
+
+Chuẩn bị Composer dependencies và `.env`/APP_KEY trước; không dùng config cache trỏ DB khác. Đóng terminal test sau khi xong để không giữ biến DB cho lần thao tác tiếp theo. Không chạy migration/seed của test trên DB demo.
+
+## Trạng thái và giới hạn
+
+- Người dùng đã báo đạt 5 luồng cốt lõi và các mục kiểm thử bổ sung. Quản lý phòng mới chỉ có xác nhận bước 1–4; các bước lịch sử/giá và chức năng mới khác cần nghiệm thu theo kết quả thực tế, không suy từ test tự động.
+- Kết quả gần nhất được worker báo cáo: backend **185 test / 2.290 assertions**; frontend **57/57**; Chromium auth riêng **2/2**. Đây là kết quả lịch sử, không phải lần chạy mới khi sửa README. Chi tiết mốc kiểm chứng xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+- CI hiện cần điều chỉnh thứ tự cài npm/Chromium và biến thư mục tạm trước browser tests; chưa xác nhận CI xanh trên GitHub.
+- Chưa có cổng thanh toán/webhook: hướng dẫn chuyển khoản là demo, cọc do Staff xác nhận. Không chuyển tiền thật theo thông tin demo.
+- Khôi phục mật khẩu đã loại khỏi phạm vi vì chưa có API. Sửa hồ sơ và đánh giá chưa có backend hoàn chỉnh; Guest liên hệ lễ tân để hủy booking.
+- Chưa kiểm chứng E2E tự động đầy đủ, tranh chấp nhiều kết nối MySQL/SQL Server hoặc cài mới trên máy sạch. SQLite test không thay thế kiểm chứng concurrency trên DB mục tiêu.
+- Các việc giao diện Guest còn để sau: bố cục thẻ phòng, cắt ảnh desktop, xem ảnh phóng lớn và rà tràn/che nội dung mobile.
+
+## Tài liệu thiết kế và demo
+
+Các tài liệu được nhóm bổ sung trên `main` được giữ trong lần tích hợp này:
+
+- [Hướng dẫn kỹ thuật Guest](docs/FRONTEND_GUIDE.md).
+- [Hướng dẫn Staff](HotelReservation/frontend/staff/README.md).
+- [Kịch bản demo](docs/DEMO_SCRIPT.md) và [báo cáo đồ án](docs/Final_Report_Topic14.pdf).
+- [OpenAPI](docs/openapi-spec.yaml).
+- [Use case](docs/uml-usecase-diagram.pdf), [Activity — đặt phòng](docs/uml-activity-booking.pdf), [Sequence — đặt phòng](docs/uml-sequence-booking.pdf).
+- [Class — Service/Billing](docs/uml-class-diagram.pdf) và [Sequence — checkout](docs/uml-sequence-checkout.pdf).
+- [Demo Guest trên Vercel](https://copy-paste-hotel-guest.vercel.app): frontend do nhóm công bố; chức năng cần API phụ thuộc backend đang chạy và cấu hình kết nối. Chưa xác minh bản deploy đồng bộ với HotelUpdate.
+
+Tài liệu/sơ đồ mô tả các mốc phát triển khác nhau, chưa được cập nhật toàn bộ theo HotelUpdate. Dùng hướng dẫn chạy trong README này và contract trong [API.md](API.md) cho bản hiện tại; đối chiếu mã khi tài liệu thiết kế cũ khác hành vi thực tế. Không suy chức năng đã có backend chỉ từ màn hình hoặc sơ đồ.
+
+## Docker Compose — tùy chọn từ main
+
+Repo có [docker-compose.yml](docker-compose.yml), [Dockerfile](HotelReservation/backend/Dockerfile) và [entrypoint](HotelReservation/backend/docker-entrypoint.sh) do nhóm bổ sung. Compose chạy Laravel API cổng 8000 và MySQL 8 cổng 3306; frontend vẫn mở bằng HTTP server/Live Server riêng như hướng dẫn trên.
+
+**Chỉ dùng môi trường demo riêng:** entrypoint chạy migration và `db:seed --force` mỗi lần container app khởi động, có thể cập nhật dữ liệu mẫu. Không trỏ tới DB đang nghiệm thu; không chạy song song với backend local nếu cổng 8000 đang dùng. Cấu hình key/mật khẩu trong Compose là mẫu cho local, cần thay trước khi triển khai ngoài máy.
+
+Từ gốc repository có Docker Compose:
+
+```powershell
+docker compose up -d --build
 docker compose logs -f app
 ```
-Khi thấy dòng `Laravel Development Server started on http://0.0.0.0:8000`, hệ thống đã sẵn sàng phục vụ tại `http://localhost:8000`.
 
-### 3. Thông số kết nối & Tài khoản kiểm thử:
-- **API Base URL:** `http://localhost:8000/api`
-- **Tài khoản Admin / Lễ tân:**
-  - Email: `admin@hotel.com`
-  - Mật khẩu: `password`
-- **MySQL Database Container:**
-  - Host: `localhost` (hoặc `db` từ trong container)
-  - Port: `3306`
-  - Database: `hotel_db`
-  - Username: `hotel_user`
-  - Password: `hotel_password`
+Khi API sẵn sàng, có thể chạy test backend trong container:
 
-### 4. Chạy kiểm thử tự động (Feature Tests) bên trong Docker:
-```bash
+```powershell
 docker compose exec app php artisan test
 ```
 
-### 5. Dừng hệ thống:
-```bash
-docker compose down
-# Hoặc dừng và xóa volume CSDL để reset từ đầu:
-docker compose down -v
-```
-
----
-
-## Demo Guest Portal
-
-- [Mở giao diện Guest trên Vercel](https://copy-paste-hotel-guest.vercel.app).
-- Để trình diễn đăng nhập, tìm phòng và đặt phòng, chạy Guest và API Laravel trên cùng laptop theo [kịch bản demo](docs/DEMO_SCRIPT.md).
-- Xem [hướng dẫn Staff Portal](HotelReservation/frontend/staff/README.md) để chuẩn bị tài khoản demo và chạy luồng lễ tân, thanh toán và buồng phòng.
-
-## 🚀 Hướng dẫn khởi chạy thủ công cục bộ (Local Development)
-
-Nếu bạn muốn chạy trực tiếp không qua Docker (sử dụng PHP và SQLite/MySQL cục bộ):
-
-1. **Cài đặt thư viện:**
-   ```bash
-   cd HotelReservation/backend
-   composer install
-   ```
-
-2. **Cấu hình môi trường:**
-   ```bash
-   cp .env.example .env
-   php artisan key:generate
-   ```
-
-3. **Tạo Database và nạp dữ liệu mẫu:**
-   ```bash
-   touch database/database.sqlite
-   php artisan migrate:fresh --seed
-   ```
-
-4. **Khởi động máy chủ backend:**
-   ```bash
-   php artisan serve
-   ```
-   Hệ thống sẽ chạy tại: `http://localhost:8000`.
-
-5. **Chạy toàn bộ Feature Test tự động:**
-   ```bash
-   php artisan test
-   ```
+Dừng bằng `docker compose down`; dữ liệu MySQL được lưu trong volume. Không thêm `-v` nếu cần giữ dữ liệu. Ảnh upload chưa được Compose cấu hình volume riêng, nên không coi container là bản sao lưu ảnh. Luồng Docker với HotelUpdate chưa được kiểm chứng trong lần tích hợp này; cách chạy local ở đầu README vẫn là hướng dẫn chính.

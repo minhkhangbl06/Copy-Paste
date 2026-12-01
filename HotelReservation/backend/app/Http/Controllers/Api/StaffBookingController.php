@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Booking;
 use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\Room;
+use App\Services\BookingCreationService;
+use App\Services\BookingLifecycleService;
 use App\Services\ReservationPricing;
 use App\Services\InvoiceCalculationService;
 use Carbon\Carbon;
@@ -42,56 +45,31 @@ class StaffBookingController
         return $this->success(Booking::with(['room', 'bookingRooms.room'])->findOrFail($id));
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, BookingCreationService $creationService): JsonResponse
     {
         $data = $request->validate([
-            'guest_name' => 'required|string|max:255',
-            'guest_phone' => 'required|string|max:20',
-            'room_ids' => 'required|array|min:1',
-            'room_ids.*' => 'required|integer|distinct|exists:rooms,id',
-            'check_in_date' => 'required|date|after_or_equal:today',
+            'guest_name'     => 'required|string|max:255',
+            'guest_phone'    => 'required|string|max:20',
+            'guest_email'    => 'nullable|email|max:255',
+            'notes'          => 'nullable|string',
+            'guests'         => 'nullable|integer|min:1',
+            'room_ids'       => 'required|array|min:1',
+            'room_ids.*'     => 'required|integer|distinct|exists:rooms,id',
+            'check_in_date'  => 'required|date|after_or_equal:today',
             'check_out_date' => 'required|date|after:check_in_date',
         ]);
 
-        $booking = DB::transaction(function () use ($data) {
-            $rooms = Room::whereKey($data['room_ids'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($rooms->count() === count($data['room_ids']), 409, 'Danh sách phòng đã thay đổi.');
-            $start = Carbon::parse($data['check_in_date'])->startOfDay();
-            $end = Carbon::parse($data['check_out_date'])->startOfDay();
-            $total = $deposit = 0;
-            $bookingRooms = [];
-            foreach ($rooms as $room) {
-                $reserved = Booking::forRoom($room->id)
-                    ->overlappingStay($start->toDateString(), $end->toDateString())->lockForUpdate()->exists();
-                abort_if($reserved || $room->status === 'maintenance', 409, "Phòng {$room->room_number} không thể đặt.");
-                [$price, $requiredDeposit] = ReservationPricing::quote($start, $end, (float) $room->price_per_night);
-                $bookingRooms[] = [
-                    'room_id' => $room->id,
-                    'check_in_date' => $start->toDateString(),
-                    'check_out_date' => $end->toDateString(),
-                    'price_per_night' => $room->price_per_night,
-                    'total_room_amount' => $price,
-                    'status' => 'reserved',
-                ];
-                $total += $price;
-                $deposit += $requiredDeposit;
-            }
+        $start = Carbon::parse($data['check_in_date'])->startOfDay();
+        $end = Carbon::parse($data['check_out_date'])->startOfDay();
 
-            $booking = Booking::create([
-                'guest_name' => $data['guest_name'],
-                'guest_phone' => $data['guest_phone'],
-                'check_in_date' => $start->toDateString(),
-                'check_out_date' => $end->toDateString(),
-                'booking_code' => 'BK-'.now()->format('Ymd').'-'.Str::upper(Str::random(8)),
-                'room_id' => null,
-                'total_room_amount' => $total,
-                'deposit_amount' => $deposit,
-                'status' => 'confirmed',
-            ]);
-            $booking->bookingRooms()->createMany($bookingRooms);
-
-            return $booking->load(['room', 'bookingRooms.room']);
-        });
+        $booking = $creationService->create($data['room_ids'], $start, $end, [
+            'guest_name'         => $data['guest_name'],
+            'guest_phone'        => $data['guest_phone'],
+            'guest_email'        => $data['guest_email'] ?? null,
+            'notes'              => $data['notes'] ?? null,
+            'guests'             => $data['guests'] ?? null,
+            'set_legacy_room_id' => false,
+        ]);
 
         return $this->success($booking, 201);
     }
@@ -102,143 +80,180 @@ class StaffBookingController
             $booking = Booking::lockForUpdate()->findOrFail($id);
             abort_unless(in_array($booking->status, ['pending', 'confirmed']) && $booking->deposit_amount > 0,
                 409, 'Đơn này không thể xác nhận thu cọc.');
-            if (!$booking->deposit_received_at) {
-                $booking->forceFill(['deposit_received_at' => now()->startOfSecond()])->save();
+
+            $requiredDeposit = (float) $booking->deposit_amount;
+            $alreadyPaid = $booking->confirmedDepositAmount();
+
+            if (!$booking->deposit_received_at || $alreadyPaid + 0.005 < $requiredDeposit) {
+                $booking->forceFill([
+                    'deposit_received_at' => $booking->deposit_received_at ?? now()->startOfSecond(),
+                    'deposit_paid_amount' => $requiredDeposit,
+                ])->save();
             }
 
             return $this->success($booking->load(['room', 'bookingRooms.room']));
         });
     }
 
-    public function checkIn(int $id): JsonResponse
+    public function checkIn(int $id, BookingLifecycleService $lifecycle): JsonResponse
     {
-        return DB::transaction(function () use ($id) {
-            $booking = Booking::lockForUpdate()->findOrFail($id);
-            abort_unless(in_array($booking->status, ['pending', 'confirmed']), 409, 'Đơn này không thể nhận phòng.');
-            abort_if($booking->deposit_amount > 0 && !$booking->deposit_received_at, 409, 'Hãy xác nhận thu cọc trước.');
-
-            $links = $booking->bookingRooms()->lockForUpdate()->get();
-            abort_if($links->contains(fn ($link) => $link->status !== 'reserved'), 409, 'Trạng thái phòng trong đơn đã thay đổi.');
-            $ids = $links->isEmpty() ? array_filter([$booking->room_id]) : $links->pluck('room_id')->all();
-            $rooms = Room::whereKey($ids)->orderBy('id')->lockForUpdate()->get();
-            abort_if(!$ids || $rooms->count() !== count($ids) || $rooms->contains(fn ($room) => $room->status !== 'available'),
-                409, 'Tất cả phòng phải sẵn sàng trước khi nhận phòng.');
-
-            Room::whereKey($ids)->update(['status' => 'occupied']);
-            $booking->bookingRooms()->update(['status' => 'occupied']);
-            $booking->roomNights()->get()->each->update(['status' => 'occupied']);
-            $booking->update(['status' => 'checked_in']);
-
-            return $this->success($booking->load(['room', 'bookingRooms.room']));
-        });
+        return $this->success($lifecycle->checkIn($id));
     }
 
-    public function preview(int $id, InvoiceCalculationService $calculator): JsonResponse
+    public function preview(Request $request, int $id, InvoiceCalculationService $calculator): JsonResponse
     {
-        $booking = Booking::with(['room', 'bookingRooms.room', 'invoice.payments'])->findOrFail($id);
-        abort_unless($booking->status === 'checked_in', 409, 'Đơn chưa nhận phòng.');
-        $time = $booking->actual_checkout_at ?? now();
-
-        return $this->success($this->checkoutCharges($booking, $time, $calculator));
-    }
-
-    public function checkout(Request $request, int $id, InvoiceCalculationService $calculator): JsonResponse
-    {
-        $data = $request->validate([
-            'amount' => 'required|numeric|min:0|decimal:0,2',
-            'payment_method' => 'required|in:cash,credit_card,bank_transfer,vnpay,momo',
+        $validated = $request->validate([
+            'checkout_time'    => 'nullable|date',
+            'other_surcharges' => 'nullable|numeric|min:0',
         ]);
 
-        return DB::transaction(function () use ($request, $id, $data, $calculator) {
+        $booking = Booking::with([
+            'room',
+            'bookingRooms.room',
+            'bookingRooms.roomNights',
+            'serviceOrders.items.service',
+            'invoice.payments',
+        ])->findOrFail($id);
+        abort_unless($booking->status === 'checked_in', 409, 'Đơn chưa nhận phòng.');
+        $time = $request->filled('checkout_time')
+            ? Carbon::parse($request->query('checkout_time'))
+            : now();
+
+        $hasExplicitSurcharges = $request->exists('other_surcharges')
+            && $request->query('other_surcharges') !== null
+            && $request->query('other_surcharges') !== '';
+        $overrideSurcharges = $hasExplicitSurcharges ? (float) $validated['other_surcharges'] : null;
+
+        return $this->success($this->checkoutCalculation($booking, $time, $calculator, $overrideSurcharges)['charges']);
+    }
+
+    public function checkout(
+        Request $request,
+        int $id,
+        InvoiceCalculationService $calculator,
+        BookingLifecycleService $lifecycle
+    ): JsonResponse {
+        $data = $request->validate([
+            'amount'           => 'required|numeric|min:0|decimal:0,2',
+            'payment_method'   => 'required|in:cash,credit_card,bank_transfer,vnpay,momo',
+            'transaction_code' => 'nullable|string|max:100',
+            'checkout_time'    => 'nullable|date',
+            'other_surcharges' => 'nullable|numeric|min:0',
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $data, $calculator, $lifecycle) {
             $booking = Booking::lockForUpdate()->findOrFail($id);
             $invoice = $booking->invoice()->lockForUpdate()->first();
             if ($booking->status === 'checked_out' && $invoice?->status === 'paid') {
-                return $this->success($invoice->load('payments'));
+                return $this->success($invoice->load('payments', 'items'));
             }
             abort_unless($booking->status === 'checked_in', 409, 'Đơn chưa nhận phòng.');
-            $rooms = $this->roomsForUpdate($booking);
+            $rooms = $lifecycle->roomsForUpdate($booking);
             abort_if($rooms->isEmpty() || $rooms->contains(fn ($room) => $room->status !== 'occupied'), 409,
                 'Trạng thái phòng đã thay đổi.');
+
+            $booking->load(['room', 'bookingRooms.room', 'bookingRooms.roomNights', 'serviceOrders.items.service']);
             $booking->setRelation('invoice', $invoice);
-            $time = $booking->actual_checkout_at ?? now();
-            $charges = $this->checkoutCharges($booking, $time, $calculator);
+            $time = !empty($data['checkout_time']) ? Carbon::parse($data['checkout_time']) : now();
+            $overrideSurcharges = (array_key_exists('other_surcharges', $data) && $data['other_surcharges'] !== null)
+                ? (float) $data['other_surcharges']
+                : null;
+            $calc = $this->checkoutCalculation($booking, $time, $calculator, $overrideSurcharges);
+            $charges = $calc['charges'];
+
+            abort_if(
+                (float) ($charges['paid_amount'] ?? 0) > (float) $charges['total_amount'] + 0.005,
+                409,
+                'Tổng hóa đơn mới thấp hơn số tiền đã thu. Vui lòng xử lý hoàn tiền trước khi hoàn tất checkout.'
+            );
+
             abort_if(abs($charges['remaining'] - (float) $data['amount']) >= 0.005, 409,
                 'Số tiền đã thay đổi. Hãy mở lại hóa đơn để kiểm tra.');
 
+            $invoiceFields = collect($charges)->only([
+                'room_charges', 'service_charges', 'late_checkout_fee', 'other_surcharges',
+                'deposit_deducted', 'tax_amount', 'total_amount',
+            ])->all();
+
             if (!$invoice) {
-                $invoice = new Invoice(collect($charges)->only([
-                    'room_charges', 'service_charges', 'late_checkout_fee', 'other_surcharges',
-                    'deposit_deducted', 'tax_amount', 'total_amount',
-                ])->all());
-                $invoice->fill([
-                    'booking_id' => $booking->id,
-                    'invoice_code' => 'INV-'.now()->format('Ymd').'-'.Str::upper(Str::random(8)),
-                    'issued_at' => now(),
+                $invoice = Invoice::create([
+                    ...$invoiceFields,
+                    'booking_id'   => $booking->id,
+                    'invoice_code' => 'INV-' . now()->format('Ymd') . '-' . Str::upper(Str::random(8)),
+                    'issued_at'    => now(),
                 ]);
-                $invoice->save();
+            } elseif ($invoice->closed_at === null) {
+                $invoice->update($invoiceFields);
             }
+
+            if ($calc['invoice_items'] !== null) {
+                $calculator->syncInvoiceItems($invoice, $calc['invoice_items']);
+            }
+
             if ($charges['remaining'] > 0) {
+                $txCode = !empty($data['transaction_code']) ? trim($data['transaction_code']) : null;
+                if ($txCode !== null) {
+                    $existingPayment = Payment::where('transaction_code', $txCode)->first();
+                    if ($existingPayment) {
+                        abort(409, 'Mã giao dịch đã được sử dụng cho giao dịch thanh toán khác.');
+                    }
+                }
                 $invoice->payments()->create([
-                    'amount' => $charges['remaining'],
-                    'payment_method' => $data['payment_method'],
-                    'status' => 'success',
-                ]);
-            }
-            $invoice->update(['status' => 'paid', 'paid_at' => $invoice->paid_at ?? now(), 'closed_at' => now()]);
-            $booking->serviceOrders()->where('charge_to_room', true)->where('status', '!=', 'cancelled')->update(['is_paid' => true]);
-            $booking->update(['status' => 'checked_out', 'actual_checkout_at' => $time]);
-            $booking->bookingRooms()->update(['status' => 'checked_out']);
-            $booking->roomNights()->get()->each->update(['status' => 'released']);
-
-            foreach ($rooms as $room) {
-                $room->update(['status' => 'dirty']);
-                $task = $booking->housekeepingTasks()->create([
-                    'room_id' => $room->id,
-                    'task_type' => 'checkout_clean',
-                    'status' => 'pending',
-                    'scheduled_at' => now(),
-                ]);
-                $task->events()->create([
-                    'actor_id' => $request->user()->id,
-                    'event_type' => 'task_created',
-                    'to_status' => 'pending',
+                    'amount'           => $charges['remaining'],
+                    'payment_method'   => $data['payment_method'],
+                    'transaction_code' => $txCode,
+                    'status'           => 'success',
                 ]);
             }
 
-            return $this->success($invoice->load('payments'));
+            $lifecycle->finalizeCheckout($booking, $invoice, $rooms, $time, $request->user()?->id);
+
+            return $this->success($invoice->load(['payments', 'items']));
         });
     }
 
-    private function checkoutCharges(Booking $booking, Carbon $time, InvoiceCalculationService $calculator): array
-    {
-        if ($booking->invoice) {
-            abort_if($booking->invoice->status === 'cancelled', 409, 'Hóa đơn đã bị hủy.');
-            $charges = $booking->invoice->only([
+    private function checkoutCalculation(
+        Booking $booking,
+        Carbon $time,
+        InvoiceCalculationService $calculator,
+        ?float $overrideSurcharges = null
+    ): array {
+        $invoice = $booking->invoice;
+        if ($invoice) {
+            abort_if($invoice->status === 'cancelled', 409, 'Hóa đơn đã bị hủy.');
+        }
+
+        $paid = $invoice ? (float) $invoice->payments()->where('status', 'success')->sum('amount') : 0.0;
+        $hasPayments = $paid > 0.005 || ($invoice && in_array($invoice->status, ['paid', 'partially_paid'], true));
+
+        if ($invoice && $invoice->closed_at !== null) {
+            $charges = $invoice->only([
                 'room_charges', 'service_charges', 'late_checkout_fee', 'other_surcharges',
                 'deposit_deducted', 'tax_amount', 'total_amount',
             ]);
-            $paid = $booking->invoice->payments()->where('status', 'success')->sum('amount');
+            $invoiceItems = null;
         } else {
-            $charges = $calculator->calculateBookingCharges(
+            $surcharges = (!$hasPayments && $overrideSurcharges !== null)
+                ? $overrideSurcharges
+                : (float) ($invoice?->other_surcharges ?? 0.0);
+            $calculated = $calculator->calculateBookingCharges(
                 $booking,
                 $time,
-                requireConfirmedDeposit: true
-            )['charges'];
-            $paid = 0;
+                $surcharges
+            );
+            $charges = $calculated['charges'];
+            $invoiceItems = $calculated['invoice_items'];
         }
+
+        $charges['has_payments'] = $hasPayments;
+        $charges['paid_amount'] = round($paid, 2);
         $charges['remaining'] = max(0, round((float) $charges['total_amount'] - $paid, 2));
+        $charges['blocking_service_orders'] = app(BookingLifecycleService::class)->getCheckoutBlockers($booking);
 
-        return $charges;
-    }
-
-    private function roomsForUpdate(Booking $booking)
-    {
-        $ids = $booking->bookingRooms()->pluck('room_id')->all();
-        if (!$ids && $booking->room_id) {
-            $ids = [$booking->room_id];
-        }
-
-        return Room::whereKey($ids)->orderBy('id')->lockForUpdate()->get();
+        return [
+            'charges'       => $charges,
+            'invoice_items' => $invoiceItems,
+        ];
     }
 
     private function success(mixed $data, int $status = 200): JsonResponse
