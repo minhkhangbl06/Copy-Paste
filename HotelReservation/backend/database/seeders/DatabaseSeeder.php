@@ -13,11 +13,15 @@ use App\Models\Room;
 use App\Models\RoomNight;
 use App\Models\RoomRate;
 use App\Models\RoomType;
+use App\Models\RoomTypeImage;
 use App\Models\Service;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -163,6 +167,7 @@ class DatabaseSeeder extends Seeder
         foreach ($roomTypesData as $typeData) {
             $rt = RoomType::updateOrCreate(['name' => $typeData['name']], $typeData);
             $roomTypeModels[$rt->name] = $rt;
+            $this->seedRoomTypeImages($rt);
 
             for ($i = 0; $i < 7; $i++) {
                 $date = Carbon::today()->addDays($i);
@@ -372,5 +377,44 @@ class DatabaseSeeder extends Seeder
             'to_status'   => 'pending',
             'note'        => 'Lễ tân hoàn tất check-out và hệ thống tự động gán task cho nhân viên buồng phòng.',
         ]);
+    }
+
+    /**
+     * Nạp ảnh mẫu cho hạng phòng từ database/seeders/assets/room-types nếu chưa có ảnh.
+     */
+    private function seedRoomTypeImages(RoomType $roomType): void
+    {
+        if ($roomType->images()->exists()) {
+            return;
+        }
+
+        $assetDir = database_path('seeders/assets/room-types/' . Str::slug($roomType->name));
+        if (!File::isDirectory($assetDir)) {
+            return;
+        }
+
+        $files = collect(File::files($assetDir))
+            ->sortBy(function ($file) {
+                $stem = pathinfo($file->getFilename(), PATHINFO_FILENAME);
+                // Ảnh không có hậu tố -1/-2/.../-Bathroom đứng đầu để làm ảnh đại diện
+                $isMain = !preg_match('/-(\d+|bathroom)$/i', $stem);
+
+                return ($isMain ? '0_' : '1_') . strtolower($file->getFilename());
+            })
+            ->take(5)
+            ->values();
+
+        foreach ($files as $index => $file) {
+            $storagePath = "room-types/{$roomType->id}/" . $file->getFilename();
+            Storage::disk('public')->put($storagePath, File::get($file->getPathname()));
+
+            RoomTypeImage::create([
+                'room_type_id' => $roomType->id,
+                'path'         => $storagePath,
+                'alt_text'     => $roomType->name,
+                'sort_order'   => $index,
+                'is_primary'   => $index === 0,
+            ]);
+        }
     }
 }

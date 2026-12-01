@@ -80,22 +80,20 @@ HotelReservation/frontend/guest/
 │
 ├── auth/                             ← Các trang xác thực (không yêu cầu đăng nhập)
 │   ├── login.html
-│   ├── register.html
-│   ├── forgot-password.html
-│   └── reset-password.html
+│   └── register.html
 │
 ├── pages/                            ← Các trang chính (hầu hết yêu cầu đăng nhập)
-│   ├── rooms.html                    ← Tìm kiếm & chọn phòng trống
-│   ├── room-detail.html              ← Alias → cùng logic với rooms.html
+│   ├── rooms.html                    ← Tìm kiếm & chọn nhiều phòng trống theo ngày/sức chứa
+│   ├── room-detail.html              ← Chi tiết phòng/hạng phòng, gallery và phóng lớn ảnh
 │   ├── booking.html                  ← Xác nhận thông tin & tạo booking
 │   ├── booking-payment.html          ← Alias → cùng logic với invoice.html
 │   ├── booking-detail.html           ← Alias → cùng logic với invoice.html
-│   ├── my-bookings.html              ← Danh sách booking trong phiên
-│   ├── invoice.html                  ← Hóa đơn / bảng kê tạm tính
-│   ├── services.html                 ← Gọi dịch vụ theo phòng
+│   ├── my-bookings.html              ← Danh sách booking của tài khoản (GET /bookings)
+│   ├── invoice.html                  ← Hóa đơn / bảng kê tạm tính & hướng dẫn cọc demo
+│   ├── services.html                 ← Gọi dịch vụ nhiều món theo phòng đang ở
 │   ├── food-menu.html                ← Alias → cùng logic với services.html
 │   ├── food-cart.html                ← Alias → cùng logic với services.html
-│   ├── service-history.html          ← Lịch sử đơn dịch vụ
+│   ├── service-history.html          ← Lịch sử đơn dịch vụ theo booking (kể cả sau checkout)
 │   ├── profile.html                  ← Thông tin tài khoản
 │   └── review.html                   ← Chưa có API hỗ trợ (hiển thị thông báo)
 │
@@ -110,8 +108,14 @@ HotelReservation/frontend/guest/
 │   └── icons/
 │
 └── tests/
+    ├── auth-navigation.browser.test.cjs
     ├── guest-reservations.test.cjs
-    └── guest-session.test.cjs
+    ├── guest-session.test.cjs
+    ├── home-carousel.browser.test.cjs
+    ├── room-gallery.browser.test.cjs
+    ├── rooms-layout.browser.test.cjs
+    ├── service-history.browser.test.cjs
+    └── service-order-layout.browser.test.cjs
 ```
 
 ---
@@ -123,15 +127,14 @@ HotelReservation/frontend/guest/
 | `guest-config.js` | Khai báo `window.GUEST_API_BASE_URL` — URL gốc của API |
 | `guest-api.js` | HTTP client dùng `fetch()`, helper format tiền (`money`), ngày (`date`), nhóm dòng hóa đơn theo phòng (`groupItems`), nhãn trạng thái booking/cọc |
 | `guest-session.js` | Quản lý phiên đăng nhập: lưu Bearer token trong `sessionStorage`, hàm `start()` (login/register), `refresh()`, `logout()`, `clear()` |
-| `guest-reservations.js` | Nghiệp vụ đặt phòng: `create()` gọi `POST /bookings`, `load()` đọc booking theo ID, `list()` lấy từ `bookingReceipts`, `invoice()` lấy hóa đơn/bảng kê, `order()` gọi dịch vụ |
-| `guest-app.js` | Điều phối render theo `data-guest-page`: `roomsPage`, `bookingPage`, `bookingsPage`, `invoicePage`, `servicesPage`, `profilePage` |
+| `guest-reservations.js` | Nghiệp vụ đặt phòng: `create()` gọi `POST /bookings`, `load()` đọc booking theo ID, `list()` gọi `GET /bookings`, `invoice()` lấy hóa đơn/bảng kê, `orders()` đọc `GET /bookings/{id}/service-orders`, `order()` gọi dịch vụ |
+| `guest-app.js` | Điều phối render theo `data-guest-page`: `rooms`, `room-detail`, `booking`, `my-bookings`, `invoice`/`booking-detail`/`booking-payment`, `services`/`food-menu`/`food-cart`, `service-history`, `profile`, `review` |
 | `guest-validation.js` | Validate form: email, số điện thoại, mật khẩu, tên |
 | `home.js` | Xử lý form tìm phòng trên trang Home, chuyển hướng sang `rooms.html` kèm query params |
-| `home-catalog.js` | Hiển thị danh mục loại phòng + giá cơ bản trên trang Home qua `GET /rooms` |
+| `home-catalog.js` | Hiển thị danh mục hạng phòng + giá cơ bản trên trang Home qua `GET /rooms` / `GET /room-types` và ảnh hero từ `GET /settings/hero-image` |
 | `layout.js` | Tải header/footer (`fetch components/*.html`), menu tài khoản, responsive mobile menu |
 | `auth.js` | Xử lý form đăng nhập / đăng ký, toggle hiện/ẩn mật khẩu |
 | `search-validation.js` | Validate tiêu chí tìm phòng (ngày check-in, check-out, số khách) |
-| `password-recovery.js` | Xử lý form quên/đặt lại mật khẩu (UI-only, chưa có API) |
 
 ---
 
@@ -142,14 +145,13 @@ HotelReservation/frontend/guest/
 - Hiển thị form tìm phòng và danh mục loại phòng
 - API: `GET /rooms` → lấy danh sách phòng, nhóm theo loại, hiển thị giá thấp nhất
 
-### 6.2 Tìm & chọn phòng (`pages/rooms.html`)
+### 6.2 Tìm & chọn phòng (`pages/rooms.html`) và Chi tiết (`pages/room-detail.html`)
 
 - Tìm phòng trống: `GET /rooms/available?check_in_date=YYYY-MM-DD&check_out_date=YYYY-MM-DD`
-- Hỗ trợ lọc theo loại phòng và sắp xếp theo giá
-- Guest chọn nhiều phòng bằng checkbox → nhấn **Tiếp tục đặt phòng**
-- Nếu chưa nhập ngày: hiển thị toàn bộ danh sách qua `GET /rooms`
-- Home và màn hình tìm phòng không yêu cầu đăng nhập. Nếu chưa có phiên khi mở `booking.html`, Guest được chuyển sang login; `returnTo` giữ ngày và danh sách phòng đã chọn.
-- Lọc loại phòng trên màn hình này được thực hiện ở frontend. Hiện `guests` từ Home chưa được dùng để lọc sức chứa; `roomType` từ Home chỉ được áp dụng khi mở danh mục chưa có ngày, chưa được áp dụng khi tự tìm bằng ngày trong URL.
+- Hỗ trợ lọc theo loại phòng, số khách (tổng sức chứa các phòng đã chọn phải đạt `guests`) và sắp xếp theo giá
+- Guest chọn một hoặc nhiều phòng bằng checkbox → nhấn **Tiếp tục đặt phòng**
+- Nếu chưa nhập ngày: hiển thị toàn bộ phòng đang hoạt động qua `GET /rooms`
+- Home, danh sách phòng và chi tiết phòng (`pages/room-detail.html?roomTypeId=...` hoặc `?id=...`) không yêu cầu đăng nhập. `room-detail.html` hiển thị thông tin hạng phòng/phòng, bộ ảnh và hộp thoại phóng lớn ảnh. Nếu chưa có phiên khi mở `booking.html`, Guest được chuyển sang login; `returnTo` giữ ngày, số khách, loại phòng và danh sách phòng đã chọn.
 
 ### 6.3 Xác nhận đặt phòng (`pages/booking.html`)
 
@@ -189,20 +191,16 @@ Các khoản hiển thị: tiền phòng, dịch vụ, phụ thu trả muộn, p
 
 ### 6.5 Danh sách booking (`pages/my-bookings.html`)
 
-- Đọc danh sách ID từ `bookingReceipts` (sessionStorage)
-- Gọi `GET /bookings/{id}` cho từng ID
-- Hỗ trợ lọc theo trạng thái, link đến hóa đơn và gọi dịch vụ
-
-> ⚠️ **Giới hạn:** Chỉ hiển thị booking được tạo trong **phiên trình duyệt hiện tại**.
-> Sau khi đóng tab hoặc đăng xuất, danh sách bị xóa. Đây không phải lịch sử đầy đủ
-> trên thiết bị khác. Giải pháp toàn diện cần `GET /bookings` lọc theo `user_id`
-> (đã có ở backend nhưng chưa được frontend dùng thay thế `bookingReceipts`).
+- Gọi `GET /bookings` (lọc theo tài khoản Guest đang đăng nhập từ backend)
+- Kiểm tra quyền sở hữu phía client trước khi render (`user_id` khớp tài khoản hiện tại hoặc `null`)
+- Hỗ trợ lọc theo trạng thái, link đến hóa đơn, gọi dịch vụ và lịch sử dịch vụ
+- Guest hủy booking bằng cách liên hệ lễ tân (chưa có nút tự hủy trên UI dù backend có policy cho `POST /bookings/{id}/cancel`)
 
 ### 6.6 Gọi dịch vụ (`pages/services.html`)
 
-- Danh mục dịch vụ: `GET /services`
-- Guest chọn booking → chọn phòng trong booking → chọn dịch vụ và số lượng
-- Tạo đơn: `POST /service-orders`
+- Danh mục dịch vụ: `GET /services` (hiển thị dạng ô nhiều cột theo chiều rộng, cho phép chọn nhiều món cùng số lượng)
+- Guest chọn booking đang lưu trú → chọn phòng trong booking → chọn dịch vụ, số lượng và ghi chú
+- Tạo đơn: `POST /service-orders` (khóa nút gửi khi đang xử lý và giữ lựa chọn nếu API lỗi)
 
   ```json
   {
@@ -219,8 +217,9 @@ Các khoản hiển thị: tiền phòng, dịch vụ, phụ thu trả muộn, p
 
 ### 6.7 Lịch sử dịch vụ (`pages/service-history.html`)
 
-- Hiển thị `unpaid_service_orders` từ `GET /bookings/{id}/invoice/preview`
-- Lưu ý: không hiển thị đơn đã hủy hoặc đã thanh toán riêng (giới hạn API)
+- Yêu cầu đăng nhập; đọc toàn bộ đơn thuộc booking qua `GET /bookings/{id}/service-orders`
+- Hiển thị cả đơn chưa thanh toán, đã thanh toán, thanh toán riêng và đã hủy, kể cả sau khi booking đã `checked_out`
+- Có lịch sử sau checkout không đồng nghĩa được đặt thêm đơn mới sau khi trả phòng
 
 ### 6.8 Thông tin tài khoản (`pages/profile.html`)
 
@@ -282,15 +281,15 @@ Sơ đồ tương ứng: [Activity Diagram — Booking Flow (PDF, A3 dọc)](uml
 
 | Hành động | Kiểm tra tại backend |
 |---|---|
-| `GET /bookings/{id}` | Chặn Guest đã xác thực truy cập booking có `user_id` khác mình và khác `null` |
-| `GET /bookings/{id}/invoice/preview` | Chặn Guest đã xác thực xem preview của booking có `user_id` khác mình và khác `null` |
-| `GET /invoices` | Tự động lọc theo `user_id` khi role là guest |
-| `GET /invoices/{id}` | Chặn Guest đã xác thực xem hóa đơn của booking có `user_id` khác mình và khác `null` |
-| `POST /bookings/{id}/cancel` | Chặn Guest đã xác thực hủy booking có `user_id` khác mình và khác `null` |
+| `GET /bookings`, `GET /bookings/{id}` | Yêu cầu `auth:sanctum`, `active`; `BookingPolicy` giới hạn Guest chỉ xem đơn thuộc tài khoản mình |
+| `GET /bookings/{id}/invoice/preview` | Yêu cầu `auth:sanctum`, `active` và kiểm tra sở hữu booking của Guest |
+| `GET /bookings/{id}/service-orders` | Yêu cầu `auth:sanctum`, `active`; Guest chỉ xem được đơn dịch vụ của booking mình sở hữu |
+| `GET /invoices`, `GET /invoices/{id}` | Yêu cầu `auth:sanctum`, `active`; Guest chỉ xem hóa đơn thuộc booking của mình |
+| `POST /bookings/{id}/cancel` | Yêu cầu `auth:sanctum`, `active` và `BookingPolicy::cancel` |
 | Check-in / Check-out | Chỉ Receptionist / Admin / Manager |
 | `POST /invoices/{id}/close` | Billing / Admin / Manager; luồng checkout qua `/staff/bookings/{id}/checkout` còn cho phép Receptionist |
 
-Các kiểm tra sở hữu trên có ngoại lệ khi booking chưa gắn tài khoản (`user_id = null`). Middleware `RequireRole` cũng cho yêu cầu chưa xác thực đi tiếp nếu route cho phép role `guest`. Vì vậy bảng này mô tả mã hiện tại, chưa phải bảo đảm mọi endpoint Guest đều đã được bảo vệ đầy đủ. Frontend hạn chế booking theo phiên không thay thế kiểm tra tại backend.
+Middleware `RequireRole` trả `401` nếu chưa xác thực và `403` nếu sai role. Các route `/bookings` và `/invoices` đều đi qua `auth:sanctum` và `active`. Frontend hạn chế hiển thị không thay thế kiểm tra tại backend.
 
 ---
 
@@ -298,24 +297,28 @@ Các kiểm tra sở hữu trên có ngoại lệ khi booking chưa gắn tài k
 
 | Chức năng | Trạng thái |
 |---|---|
-| Lịch sử booking đầy đủ (mọi thiết bị / sau đăng xuất) | ❌ Chưa có — `bookingReceipts` chỉ tồn tại trong phiên |
-| Phục hồi mật khẩu | ❌ Chưa có API — UI hiển thị nhưng không hoạt động |
-| Cập nhật hồ sơ | ❌ Chưa có API |
-| Đánh giá lưu trú | ❌ Chưa có API |
-| Lọc sức chứa theo số khách | Home có nhập số khách nhưng màn hình tìm phòng chưa dùng `guests` để lọc sức chứa |
-| Giữ loại phòng từ Home | `roomType` chưa được áp dụng khi màn hình tự tìm với ngày trong URL; có thể chọn lại loại phòng tại màn hình tìm kiếm |
-| Hiển thị xác nhận cọc phía Guest | Guest đọc `deposit_status` / `deposit_paid_amount`, trong khi Staff ghi `deposit_received_at`. Guest chưa chuyển đổi trường này, nên có thể vẫn hiển thị "Chưa có xác nhận từ khách sạn" sau khi Staff xác nhận |
-| Chi tiết hóa đơn theo từng phòng | Đã có trên `main`; adapter đọc `invoice_items` hoặc `items` của hóa đơn. Bảng kê preview cũng trả `invoice_items` |
+| Cổng thanh toán trực tuyến (QR/VNPay/MoMo webhook) | ❌ Chưa tích hợp — Guest hiển thị hướng dẫn chuyển khoản demo, Staff xác nhận thu cọc thủ công (`deposit_received_at`) |
+| Tự hủy booking phía Guest | ⚠️ API `POST /bookings/{id}/cancel` đã có, UI Guest hướng dẫn liên hệ lễ tân |
+| Cập nhật hồ sơ (`profile.html`) | ❌ Chưa có API |
+| Đánh giá lưu trú (`review.html`) | ❌ Chưa có API |
+| Khôi phục mật khẩu | ➖ Ngoài phạm vi hiện tại (đã gỡ link/trang chưa có API) |
+| Hiển thị xác nhận cọc phía Guest | ✅ Đã đồng bộ — đọc `deposit_paid_amount` kèm `deposit_received_at`, loại bỏ đơn `cancelled` khỏi khung hướng dẫn nộp cọc |
+| Lọc sức chứa & giữ loại phòng từ Home | ✅ Đã hỗ trợ `guests` và `roomType` qua query string và kiểm tra tổng sức chứa nhiều phòng |
+| Lịch sử booking & lịch sử dịch vụ | ✅ `my-bookings.html` gọi `GET /bookings`; `service-history.html` gọi `GET /bookings/{id}/service-orders` |
+| Chi tiết hóa đơn theo từng phòng | ✅ Đã hỗ trợ — đọc `invoice_items` hoặc `items` từ hóa đơn và bảng kê preview |
 
 ---
 
 ## 11. Chạy kiểm thử
 
+Từ gốc repository (cần cài dependency và Chromium một lần ở `HotelReservation/backend/tests/Api` nếu chạy cả browser tests):
+
 ```powershell
+if (-not $env:TEMP) { $env:TEMP = [System.IO.Path]::GetTempPath() }
 node --test HotelReservation/frontend/guest/tests/*.test.cjs
 ```
 
-Kiểm thử bao gồm: adapter phiên đăng nhập, xác thực nhóm booking, nhóm dòng hóa đơn theo phòng (fixture-based, không gọi API thật).
+Kiểm thử bao gồm: unit test adapter phiên đăng nhập, xác thực đặt phòng/cọc/nhóm dòng hóa đơn và các browser test dùng Chromium với API mock (không thay thế kiểm thử nối backend thật).
 
 ---
 

@@ -6,7 +6,7 @@ Hiện trạng được đối chiếu với mã đang có trong workspace ngày
 
 ## Kiến trúc và phạm vi hiện tại
 
-Backend PHP 8.2+/Laravel 12, Sanctum Bearer token, migrations là schema thực thi. SQLite dùng local/test; cấu hình database có thể chọn MySQL/SQL Server, nhưng không suy khả năng cấu hình thành bằng chứng đã kiểm chứng trên các DB này. File `hotel_database_sqlserver.sql` và ảnh `erd_done.drawio.png` ở gốc là thiết kế tham khảo cũ, còn khác tên cột/kiểu dữ liệu/quan hệ so với migration. Lần sửa SQL/ERD ngày 01/12 đã được hoàn tác theo yêu cầu người dùng; không có file nguồn `erd_done.drawio` mới trong bản hiện tại.
+Backend PHP 8.2+/Laravel 12, Sanctum Bearer token, migrations là schema thực thi. SQLite dùng local/test; cấu hình database có thể chọn MySQL/SQL Server, nhưng không suy khả năng cấu hình thành bằng chứng đã kiểm chứng trên các DB này. Các file ở gốc gồm `hotel_database_sqlserver.sql`, `erd_done.drawio` và `erd_done.drawio.png` đã được đồng bộ lại ngày 01/12/2026 theo tên bảng, cột, khóa và quan hệ trong `HotelReservation/backend/database/migrations/` (và dữ liệu mẫu `DatabaseSeeder.php`) để phục vụ tài liệu và tham khảo SSMS.
 
 Guest và Staff dùng HTML/CSS/Vanilla JS, gọi Laravel qua lớp API dùng chung. Root static server là `HotelReservation/frontend`; Guest vào `/guest/index.html`, tìm phòng `/guest/pages/rooms.html`, Staff vào `/staff/login.html`. CSS/JS Guest trang con đi qua `../assets/`, Staff dùng `css/` và `js/`. Màu hiện hành Moss `#214235`/Warm Ivory `#FAF8F5`, font Be Vietnam Pro/Noto Sans.
 
@@ -20,7 +20,7 @@ Luồng HTTP: route → auth/active/role và policy → controller trong `app/Ht
 | Buồng phòng / dịch vụ | Task dọn phòng theo bước; hàng đợi đơn dịch vụ tiến trạng thái. Bảo trì phòng vẫn chỉ `admin` chính xác. |
 | Admin/Manager | Metadata phòng và service catalog ở UI/API, thêm/sửa/ngừng/kích hoạt/xóa chưa dùng với guard. Hạng/ảnh và hero API cũng cho Manager do middleware `role:admin`, nhưng Dashboard panel chỉ kiểm tra `role === 'admin'`; không hứa Manager có panel. |
 
-Quản trị phòng dùng schema hiện có, không migration riêng; hạng/ảnh có POST/PATCH/upload/primary/delete ảnh, không endpoint xóa hạng. Hero có metadata/file, upload/alt text và reset mặc định. Ảnh hạng dùng chung giữa các phòng, tối đa 5 ảnh/hạng; ảnh hạng/hero jpg/jpeg/png/webp tối đa 4096 KB mỗi file, lưu public disk. Seed không nạp ảnh; endpoint file phục vụ URL hiện hành không đòi `storage:link`.
+Quản trị phòng dùng schema hiện có, không migration riêng; hạng/ảnh có POST/PATCH/upload/primary/delete ảnh, không endpoint xóa hạng. Hero có metadata/file, upload/alt text và reset mặc định. Ảnh hạng dùng chung giữa các phòng, tối đa 5 ảnh/hạng; ảnh hạng/hero jpg/jpeg/png/webp tối đa 4096 KB mỗi file, lưu public disk. `DatabaseSeeder` tự nạp 21 ảnh mẫu vào public disk khi hạng chưa có ảnh; endpoint file phục vụ URL hiện hành không đòi `storage:link`.
 
 ### Giao diện hiện tại và lịch sử dịch vụ
 
@@ -83,7 +83,7 @@ Reports loại toàn bộ booking thiếu/lệch khỏi verified_total/breakdown
 
 Migration 27/11 thêm cọc thực nhận có backfill có điều kiện; migration unique transaction_code dừng/xuất đối soát nếu trùng. `migrate` không đồng nghĩa không thay dữ liệu. Hai command liệt kê đối soát và cách nâng cấp có ở [README.md](README.md). Quản trị phòng/catalog tận dụng schema hiện có, không thêm migration cho hai chức năng này.
 
-DatabaseSeeder hiện có **10 phòng** `101/102/103/201/202/203/301/302/401/402`, 5 hạng và dữ liệu vận hành mẫu; không seed ảnh. Runtime có thể đã thay đổi. Seed không phải lệnh thống kê và không được chạy lại chỉ để kiểm kê/khôi phục tài khoản.
+DatabaseSeeder hiện có **10 phòng** `101/102/103/201/202/203/301/302/401/402`, 5 hạng (kèm 21 ảnh mẫu trong `database/seeders/assets/room-types/`) và dữ liệu vận hành mẫu. Runtime có thể đã thay đổi. Seed không phải lệnh thống kê và không được chạy lại chỉ để kiểm kê/khôi phục tài khoản.
 
 ## Bản đồ source để tiếp tục phát triển
 
