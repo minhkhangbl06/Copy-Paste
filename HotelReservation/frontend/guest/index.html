@@ -122,7 +122,11 @@
               ><span class="text-link-label">Xem tất cả phòng</span></a
             >
           </div>
-          <div class="room-grid" data-home-rooms><p role="status">Đang tải danh mục phòng…</p></div>
+          <div class="room-carousel">
+            <button class="room-carousel-button room-carousel-prev" type="button" data-room-prev aria-label="Hạng phòng trước" aria-controls="home-room-types" hidden disabled><span aria-hidden="true">&#8249;</span></button>
+            <div class="room-grid" id="home-room-types" data-home-rooms role="region" aria-labelledby="rooms-title" tabindex="0"><p role="status">Đang tải danh mục phòng…</p></div>
+            <button class="room-carousel-button room-carousel-next" type="button" data-room-next aria-label="Hạng phòng tiếp theo" aria-controls="home-room-types" hidden disabled><span aria-hidden="true">&#8250;</span></button>
+          </div>
         </div>
       </section>
       <section class="services section-space"

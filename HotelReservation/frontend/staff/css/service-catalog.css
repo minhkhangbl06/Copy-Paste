@@ -25,3 +25,6 @@
   .catalog-table-wrap .catalog-reason { grid-column:2; }
   .catalog-filters label { width:100%; }
 }
+
+.catalog-table-wrap .catalog-actions { justify-content: flex-start; align-items: center; gap: .5rem; }
+.catalog-table-wrap .catalog-reason { margin-top: .5rem; }

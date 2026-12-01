@@ -13,6 +13,30 @@
   }
   const host = document.querySelector("[data-home-rooms]"), select = document.getElementById("room-type");
   if (!host) return;
+  const previous = document.querySelector("[data-room-prev]"), next = document.querySelector("[data-room-next]");
+  function updateCarousel() {
+    if (!previous || !next) return;
+    const maximum = host.scrollWidth - host.clientWidth;
+    previous.hidden = next.hidden = maximum <= 1;
+    previous.disabled = host.scrollLeft <= 1;
+    next.disabled = maximum - host.scrollLeft <= 1;
+  }
+  if (previous && next) {
+    function shift(direction) {
+      const cardWidth = host.firstElementChild?.getBoundingClientRect().width || host.clientWidth;
+      const gap = parseFloat(getComputedStyle(host).columnGap) || 0;
+      host.scrollBy({ left: direction * (cardWidth + gap), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+    previous.addEventListener("click", () => shift(-1));
+    next.addEventListener("click", () => shift(1));
+    host.addEventListener("scroll", updateCarousel, { passive: true });
+    host.addEventListener("keydown", event => {
+      if (event.target !== host || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault(); shift(event.key === "ArrowRight" ? 1 : -1);
+    });
+    window.addEventListener("resize", updateCarousel);
+    if (window.ResizeObserver) new ResizeObserver(updateCarousel).observe(host);
+  }
   window.GuestAPI.request("/rooms").then(rooms => {
     host.replaceChildren();
     const types = new Map();
@@ -61,5 +85,6 @@
       if (select) { const option = document.createElement("option"); option.value = type; option.textContent = type; select.append(option); }
     }
     if (!types.size) host.textContent = "Chưa có phòng trong danh mục.";
-  }).catch(error => { host.textContent = error.message; });
+    updateCarousel();
+  }).catch(error => { host.textContent = error.message; updateCarousel(); });
 })();

@@ -65,6 +65,8 @@ Route::prefix('service-orders')->middleware(['auth:sanctum', 'active'])->group(f
 
 // Module Bảng kê, Phụ thu trả phòng muộn & Hóa đơn theo Booking
 Route::prefix('bookings/{booking_id}')->middleware(['auth:sanctum', 'active'])->group(function (): void {
+    Route::get('/service-orders', [ServiceOrderController::class, 'bookingHistory'])
+         ->middleware('role:guest,receptionist,admin,manager');
     Route::get('/invoice/preview', [InvoiceController::class, 'preview'])
          ->middleware('role:guest,receptionist,billing,admin,manager');
     Route::post('/late-checkout', [InvoiceController::class, 'calculateLateCheckout'])

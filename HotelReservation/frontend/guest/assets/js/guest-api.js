@@ -69,5 +69,9 @@
   }
   const bookingLabels = { pending: "Chờ xác nhận", confirmed: "Đã xác nhận", checked_in: "Đang lưu trú", checked_out: "Đã trả phòng", cancelled: "Đã hủy" };
   const depositLabels = { unpaid: "Chưa nhận cọc", pending: "Chờ xác nhận cọc", paid: "Đã nhận cọc", confirmed: "Đã nhận cọc", partially_paid: "Đã nhận một phần cọc", refunded: "Đã hoàn cọc", not_required: "Không yêu cầu cọc" };
-  window.GuestAPI = Object.freeze({ request, date, roomType, money, allocations, groupItems, bookingLabels, depositLabels });
+  const paymentMethods = { cash: "Tiền mặt", credit_card: "Thẻ tín dụng", bank_transfer: "Chuyển khoản", vnpay: "VNPay", momo: "MoMo" };
+  const paymentStatuses = { success: "Thành công", pending: "Đang xử lý", failed: "Thất bại", cancelled: "Đã hủy", refunded: "Đã hoàn tiền" };
+  const paymentMethodLabel = value => Object.hasOwn(paymentMethods, value) ? paymentMethods[value] : (value || "—");
+  const paymentStatusLabel = value => Object.hasOwn(paymentStatuses, value) ? paymentStatuses[value] : (value || "—");
+  window.GuestAPI = Object.freeze({ request, date, roomType, money, allocations, groupItems, bookingLabels, depositLabels, paymentMethodLabel, paymentStatusLabel });
 })();

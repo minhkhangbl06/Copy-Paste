@@ -1,10 +1,10 @@
 # API Hệ thống Quản lý Khách sạn (Laravel 12)
 
-Tài liệu endpoint và quy tắc của phiên bản HotelUpdate, đối chiếu mã ngày 01/12/2026. Nguồn xác định route là [routes/api.php](HotelReservation/backend/routes/api.php); validation và quyền chi tiết nằm trong controller, middleware và policy. Hướng dẫn chạy/test ở [README.md](README.md), kiến trúc và nhật ký ở [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). Việc đối chiếu tài liệu không thay thế kết quả kiểm thử.
+Tài liệu endpoint và quy tắc đối chiếu mã trong workspace ngày 01/12/2026, gồm thay đổi local sau bản HotelUpdate đã push; không đồng nghĩa mọi thay đổi đã có trên GitHub. Nguồn xác định route là [routes/api.php](HotelReservation/backend/routes/api.php); validation và quyền chi tiết nằm trong controller, middleware và policy. Hướng dẫn chạy/test ở [README.md](README.md), kiến trúc và nhật ký ở [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). Việc đối chiếu tài liệu không thay thế kết quả kiểm thử.
 
 Backend dùng **PHP 8.2+**, **Laravel 12**, **Laravel Sanctum** và cơ sở dữ liệu qua Laravel Migrations (mặc định SQLite cho phát triển/kiểm thử; có thể cấu hình MySQL/SQL Server qua `.env`).
 
-> **Lưu ý về file SQL ở thư mục gốc:** `hotel_database_sqlserver.sql` là bản thiết kế tham khảo (ERD/SQL Server) độc lập; schema chạy thực tế của ứng dụng được quản lý qua `HotelReservation/backend/database/migrations/`.
+> **Lưu ý về file SQL ở thư mục gốc:** `hotel_database_sqlserver.sql` và `erd_done.drawio.png` là bản thiết kế tham khảo cũ, còn khác schema hiện tại; lần sửa hai tài liệu này đã được hoàn tác, không dùng chúng để suy ra tên cột/quyền/ràng buộc runtime; schema chạy thực tế của ứng dụng được quản lý qua `HotelReservation/backend/database/migrations/`.
 
 ## Cài đặt & Khởi chạy
 
@@ -102,6 +102,7 @@ Giá, cọc và mã booking do server tính/cấp. `deposit_amount` là cọc y�
 | `PATCH /api/services/{id}` | `admin`, `manager` active. Sửa từng trường; có bất kỳ dòng đơn dịch vụ nào thì khóa tên/đơn vị, kể cả đơn đã hủy/đã giao và lượt ở hoàn tất. Gửi nguyên tên/đơn vị hiện có vẫn sửa các trường khác được. |
 | `DELETE /api/services/{id}` | `admin`, `manager` active. Chỉ xóa dịch vụ chưa có bất kỳ dòng đơn nào, active hoặc inactive; không xóa/null dữ liệu con. Bị dùng hoặc xung đột FK đã biết trả `409`, không tồn tại trả `404`. |
 | `GET /api/service-orders` | `service_staff`, `receptionist`, `admin`, `manager`. Danh sách đơn dịch vụ. |
+| `GET /api/bookings/{booking_id}/service-orders` | `guest` (chỉ booking sở hữu), `receptionist`, `admin`, `manager`; yêu cầu tài khoản active. Toàn bộ đơn thuộc booking, gồm đã thanh toán, trả riêng và đã hủy; vẫn xem được sau checkout. Không mở quyền đọc danh sách Staff cho Guest/Billing. |
 | `POST /api/service-orders` | `guest`, `receptionist`, `admin`, `manager`. Kiểm tra quyền sở hữu booking, trạng thái `checked_in`, phòng thuộc booking đang `occupied`, và dịch vụ `is_available = true` trong transaction. |
 | `POST /api/staff/service-orders` | `receptionist`, `admin`, `manager`. Dùng chung luồng tạo đơn dịch vụ chặt như trên (yêu cầu chỉ định phòng). |
 | `PATCH /api/service-orders/{id}/status` | `service_staff`, `receptionist`, `admin`, `manager`. Cập nhật trạng thái phục vụ. |
@@ -112,7 +113,11 @@ Danh mục dịch vụ không thay schema. `name` trim, bắt buộc, tối đa 
 
 Danh sách quản trị trả `data:[service,...]` và `categories` ở cấp response; mỗi service có `capabilities.can_change_identity`, `can_delete`, `identity_reason`, `delete_reason`. Flags false khi có bất kỳ order item, không lọc trạng thái. UI dùng flags để khóa tên/đơn vị/Xóa và giải thích ngay tại dòng/form, còn backend revalidate dưới khóa Service. Không có quyền bỏ qua guard bằng capabilities cũ. Ví dụ payload tạo: `{"name":"Dịch vụ thử","price":10000,"unit":"lần","category":"test","description":null,"is_available":true}`; tự đặt tên để nhận diện dữ liệu thử.
 
+Trang Guest `pages/services.html` và `pages/service-history.html` yêu cầu đăng nhập; đặt dịch vụ còn yêu cầu có booking đang lưu trú. Điều này không thay đổi tính công khai của API đọc danh mục `/api/services`. Trang lịch sử vẫn đọc được các booking thuộc khách sau checkout qua endpoint riêng bên dưới.
+
 GET công khai giữ `search`, `category`, mặc định chỉ available và `all=1` xem cả ngừng phục vụ; không trả capabilities hoặc quyền quản trị. Guest/Staff picker dùng GET mặc định. `all=1` không cấp quyền mutate. PATCH/DELETE lấy khóa Service trong transaction trước khi đọc lại quan hệ; tạo SO dùng cùng khóa Service trước kiểm tra available/lấy giá server/tạo item. Mất/ngừng dịch vụ khi tạo SO trả `422` thân thiện và rollback toàn bộ đơn nhiều món. Các đơn đã có vẫn xem/xử lý sau ngừng theo ràng buộc trạng thái/checkout/paid hiện có. Test SQLite kiểm tra lock intent và hai thứ tự tuần tự, không chứng minh row-lock concurrency MySQL/SQL Server.
+
+Lịch sử theo booking trả `{ "status": "success", "data": [order, ...] }`, sắp mới nhất trước (created_at, rồi ID). Mỗi order có món và tên/đơn vị dịch vụ, phòng và phân phòng; không kèm payment, thông tin tài khoản khách hoặc toàn bộ booking. Booking không có đơn trả mảng rỗng; Guest xem booking người khác bị `403`, booking không tồn tại `404`. GET này chỉ đọc, không tính lại/phát hành hóa đơn hoặc thay trạng thái. API tạo **đơn dịch vụ** vẫn yêu cầu booking đang lưu trú như trước.
 
 Ví dụ body tạo một SO nhiều món, cùng booking và phòng (thay các ID bằng dữ liệu thực tế; phòng phải thuộc lượt lưu trú đang ở):
 
@@ -146,7 +151,7 @@ Server đọc giá từ danh mục và chốt vào món trong đơn; không nh�
 
 Xem [README — hướng dẫn kiểm thử](README.md#hướng-dẫn-kiểm-thử) cho các khối lệnh độc lập từ đúng thư mục. Backend full `php artisan test --compact` trong backend dùng SQLite memory theo phpunit.xml (Unit/Feature, không browser E2E). Frontend full từ root gồm cả Guest/Staff globs, cần `npm --prefix HotelReservation/backend/tests/Api ci`, cài Chromium và TEMP cho room/catalog browser tests trước. API Playwright cần DB SQLite temp mới/đường dẫn tuyệt đối, env testing/sqlite/DB_URL rỗng **trước** migrate --seed, server riêng 8081/reuseExistingServer=false. Không reuse DB demo/server 8000. Không có lần chạy API Playwright mới trong task docs.
 
-Workflow hiện chạy frontend trước npm ci và chưa chuẩn bị Chromium/TEMP; không khẳng định CI portable/green, coverage đạt hoặc tất cả suite vừa được chạy.
+Workflow đã được đồng bộ từ bản integration của PR #44: cài dependency/Chromium và export TEMP trước test frontend. Trước lần push ngày 01/12, backend 188 tests / 2.336 assertions và frontend Guest+Staff 66/66 đạt tại local. Đây không phải kết quả CI của commit mới; CI PR #44 trước đó thuộc phiên bản cũ, không thay thế kiểm tra bản mới. Chi tiết nguồn và phạm vi test ở [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#nghiệm-thu-kết-quả-được-báo-cáo-và-phần-chưa-kiểm-chứng).
 
 ## Tổng tiền thu từ lưu trú đã hoàn tất
 
@@ -201,6 +206,8 @@ Nguồn: [RoomTypeController](HotelReservation/backend/app/Http/Controllers/Api/
 | `DELETE /api/settings/hero-image` | Xóa setting/file custom và trả metadata mặc định; frontend khôi phục ảnh mặc định. |
 
 Không có endpoint xóa hạng phòng. POST hạng bắt buộc `name` unique tối đa 100, `base_price>=0`, `max_guests` integer 1–20. Tùy chọn `bed_count` 1–10 (mặc định 1), `bed_type` tối đa 50 (mặc định King), `area_sqm` 1–500 nullable, `amenities` array chuỗi tối đa 50 mỗi phần tử, `description` nullable tối đa 2000. Tên trim, amenities bỏ trùng. PATCH kiểm tra các field gửi: name/base_price/max_guests/bed_count/bed_type không rỗng nếu gửi; area/amenities/description nullable. **PATCH** base_price giới hạn 9999999999.99 và tối đa hai số lẻ; POST hiện chỉ validate numeric/min, không tự mô tả POST có cùng guard precision với PATCH.
+
+Dashboard nhập `amenities` bằng checkbox có nhãn tiếng Việt (ví dụ Điều hòa gửi `ac`), kèm ô Tiện nghi khác nhận tên thông thường phân cách bằng dấu phẩy. Frontend gộp/bỏ trùng rồi gửi mảng chuỗi; tiện nghi đã lưu ngoài danh sách vẫn được giữ để chọn. Đây chỉ là thay đổi nhập liệu, không thêm enum tiện nghi, endpoint hoặc migration; giới hạn 50 ký tự/phần tử vẫn do backend kiểm tra.
 
 Ví dụ payload tạo hạng (tự đặt tên mới trên DB thử):
 
@@ -298,10 +305,4 @@ Theo xác nhận người dùng 30/11, chỉ bốn nhóm thao tác đầu (mở/
 6. Dịch vụ thử chưa có item (active/inactive) được Xóa có xác nhận; hủy/Escape không gửi DELETE. Đã dùng thì 409, không cascade/null lịch sử. Tình huống list cũ phát sinh sử dụng vẫn phải bị chặn sau kiểm tra lại.
 7. Kiểm tra mobile, Tab/Shift+Tab/Enter/Escape, mô tả lý do, trạng thái đang gửi, retry sau lỗi; mở dịch vụ chưa dùng/form Thêm không giữ lý do khóa từ dịch vụ trước. Assertions mô tả truy cập không thay cho thử screen reader thực.
 
-Catalog/lý do khóa và gỡ recovery mới triển khai/review, chưa có user acceptance. Khi kiểm tra auth, tự mở đăng nhập Guest/Staff, kiểm tra link còn lại/đăng ký Guest và đăng nhập bằng tài khoản tự chọn; không có luồng recovery để nghiệm thu. Chỉ ghi đạt cho thao tác thực sự được người dùng hoặc công cụ xác nhận; **CHỜ NGƯỜI DÙNG XEM XÉT** phần còn lại.
-
-## Tài liệu thiết kế và contract tham khảo
-
-[OpenAPI](docs/openapi-spec.yaml), các sơ đồ trong `docs/` và [SQL Server schema](hotel_database_sqlserver.sql) được giữ từ `main` để tra cứu thiết kế. Chúng chưa được đồng bộ đầy đủ với HotelUpdate: không dùng endpoint hoặc tên khóa trong tài liệu cũ thay cho route/controller/migration hiện tại.
-
-Phần quan hệ ERD trên `main` mô tả mô hình thiết kế riêng (UUID, liên kết guests/reviews, hóa đơn v2 và khóa chính theo booking). Đây không phải mô tả schema runtime đã được xác nhận. Với bản Laravel hiện tại, booking nhiều phòng được liên kết qua `booking_rooms`, đêm phòng qua `room_nights`; đơn dịch vụ, dòng hóa đơn và khoản thanh toán tham chiếu các model tương ứng. Xem [migrations](HotelReservation/backend/database/migrations) để xác định chính xác khóa, quan hệ và ràng buộc thực thi. Chưa có API ghi review dù tài liệu thiết kế có mô hình đánh giá.
+Đợt kiểm thử lại số 1 ngày 01/12 đã được người dùng xác nhận đạt: đăng ký/validation, đăng nhập đúng/sai, đăng xuất, menu và quyền truy cập Staff, điều hướng mobile và không còn liên kết quên mật khẩu. Trang dịch vụ Guest yêu cầu đăng nhập được người dùng chấp nhận. Catalog/lý do khóa mới chỉ được xem qua giao diện, chưa suy thành nghiệm thu đầy đủ các guard hoặc nghiệp vụ. Các đợt kiểm thử lại 2–8 đang chờ; không có luồng recovery để nghiệm thu. Chi tiết mốc và phạm vi ở PROJECT_CONTEXT.md.

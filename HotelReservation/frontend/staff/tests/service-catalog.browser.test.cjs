@@ -62,6 +62,14 @@ test('Admin and Manager catalog forms, filters, identity locks, errors, confirma
     const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
     await page.goto(origin + '/staff/service-catalog.html');
     await expect(page.locator('#catalog-rows tr')).toHaveCount(3);
+    assert.equal(await page.locator('.catalog-table-wrap .catalog-actions').evaluateAll(groups => groups.every(group => {
+      const cell = group.closest('td'), box = group.getBoundingClientRect();
+      const start = cell.getBoundingClientRect().left + parseFloat(getComputedStyle(cell).paddingLeft);
+      const buttons = Array.from(group.querySelectorAll('button')).map(button => button.getBoundingClientRect());
+      return Math.abs(box.left - start) < 1 && buttons.every((button, i) => !i ||
+        (Math.abs(button.top - buttons[i - 1].top) < 1 ? button.left - buttons[i - 1].right >= 7 : button.top - buttons[i - 1].bottom >= 7));
+    })), true, 'Row actions align left and remain separated with or without reasons');
+
     await expect(page.locator('.side-nav a[href="service-catalog.html"]')).toBeVisible();
     await expect(page.locator('.side-nav a[href="service-catalog.html"]')).toHaveCount(1);
     await expect(page.locator('.side-nav a[href="rooms.html"]')).toHaveText('▦Quản lý phòng');
@@ -85,6 +93,7 @@ test('Admin and Manager catalog forms, filters, identity locks, errors, confirma
     await page.locator('#catalog-add').click(); await page.locator('#catalog-name').fill('Dịch vụ mới'); await page.locator('#catalog-form [name=price]').fill('12345.67');
     hold = new Promise(resolve => { release = resolve; }); await page.locator('#catalog-form button[type=submit]').click();
     await expect(page.locator('#catalog-form button[type=submit]')).toBeDisabled(); await expect(page.locator('#catalog-close')).toBeDisabled(); await expect(page.locator('#catalog-name')).toBeDisabled();
+    await expect.poll(() => writes.length).toBe(count + 1);
     await page.locator('#catalog-form').evaluate(el => { el.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); });
     await page.keyboard.press('Escape'); await expect(page.locator('#catalog-dialog')).toBeVisible(); assert.equal(writes.length, count + 1);
     release(); hold = null; await expect(page.locator('#catalog-dialog')).not.toBeVisible(); await expect(page.locator('#catalog-rows tr')).toHaveCount(4);

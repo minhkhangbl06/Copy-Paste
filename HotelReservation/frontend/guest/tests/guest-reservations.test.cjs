@@ -77,6 +77,33 @@ test("list loads account bookings from GET /bookings even when session receipts 
   await assert.rejects(foreign.reservations.load([10]), /tài khoản khác/);
 });
 
+test("service history uses the owned booking endpoint and retains paid, separate and cancelled orders", async () => {
+  const orders = [
+    { id: 1, booking_id: 10, status: "delivered", charge_to_room: true, is_paid: true },
+    { id: 2, booking_id: 10, status: "delivered", charge_to_room: false, is_paid: true },
+    { id: 3, booking_id: 10, status: "cancelled", charge_to_room: true, is_paid: false },
+  ];
+  const p = setup(() => orders);
+  const result = await p.reservations.orders({ id: 10, user_id: 42, status: "checked_out" });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), orders);
+  assert.deepEqual(p.requests.map(request => request.route), ["/bookings/10/service-orders"]);
+  const foreign = setup(() => orders);
+  await assert.rejects(foreign.reservations.orders({ id: 10, user_id: 99 }), /tài khoản khác/);
+  assert.equal(foreign.requests.length, 0);
+  const unexpected = setup(() => [{ id: 1, booking_id: 99 }]);
+  await assert.rejects(unexpected.reservations.orders({ id: 10, user_id: 42 }), /booking khác/);
+});
+
+test("service history rejects invalid data and account changes while loading", async () => {
+  const invalid = setup(() => ({}));
+  await assert.rejects(invalid.reservations.orders({ id: 10, user_id: 42 }), /lịch sử dịch vụ hợp lệ/);
+  const switched = setup(() => {
+    switched.context.GuestSession.owner = () => "99";
+    return [];
+  });
+  await assert.rejects(switched.reservations.orders({ id: 10, user_id: 42 }), /Tài khoản đã thay đổi/);
+});
+
 test("changed account cannot inherit receipts", async () => {
   const p = setup(() => created);
   await p.reservations.create(payload);
@@ -329,6 +356,8 @@ function runGuestAppPage({ pageName, searchQuery, apiResponses }) {
       roomType: (r) => r.room_type,
       bookingLabels: { confirmed: "Đã xác nhận", checked_in: "Đang lưu trú" },
       depositLabels: { unpaid: "Chưa nhận cọc", paid: "Đã nhận cọc" },
+      paymentMethodLabel: value => value,
+      paymentStatusLabel: value => value,
       allocations: (b) => b.booking_rooms || [],
       groupItems: (items) => [{ room: null, items: items || [] }],
       request: async (route) => {

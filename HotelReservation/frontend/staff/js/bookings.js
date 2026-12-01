@@ -135,7 +135,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // ==========================================
   async function fetchBookings() {
     if (typeof StaffAPI === "undefined") {
-      showToast("Lỗi: Không tìm thấy module StaffAPI từ api.js.", true);
+      showToast("Không thể tải chức năng đặt phòng. Vui lòng tải lại trang.", true);
       return;
     }
 
@@ -528,7 +528,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       roomSelect.innerHTML = optionsHtml;
     } catch (e) {
-      roomSelect.innerHTML = '<option value="">(Không thể tải danh sách phòng từ API)</option>';
+      roomSelect.innerHTML = '<option value="">Không thể tải danh sách phòng. Vui lòng thử lại.</option>';
     }
   }
 

@@ -70,6 +70,23 @@ class ServiceOrderController extends Controller
         ]);
     }
 
+    public function bookingHistory(int $booking_id): JsonResponse
+    {
+        $booking = Booking::findOrFail($booking_id);
+        Gate::authorize('view', $booking);
+
+        $orders = $booking->serviceOrders()->with([
+            'items.service:id,name,unit',
+            'bookingRoom.room:id,room_number',
+            'room:id,room_number',
+        ])->latest()->orderByDesc('id')->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $orders,
+        ]);
+    }
+
     /**
      * Tạo đơn đặt dịch vụ (Room Service Order) gắn với booking_room_id.
      */

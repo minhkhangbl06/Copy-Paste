@@ -183,9 +183,60 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 3 * var(--space-6)) / 4);
   gap: var(--space-6);
-  padding-block: var(--space-2);
+  padding-block: var(--space-2) var(--space-3);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.room-carousel {
+  position: relative;
+  padding-inline: var(--space-5);
+}
+
+.room-carousel-button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: var(--border-strong);
+  border-radius: 50%;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-md);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.room-carousel-button[hidden] {
+  display: none;
+}
+
+.room-carousel-prev {
+  left: 0;
+}
+
+.room-carousel-next {
+  right: 0;
+}
+
+.room-carousel-button:not(:disabled):hover {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.room-carousel-button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .rooms-view-all {
@@ -201,6 +252,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  scroll-snap-align: start;
   transition: border-color 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui), transform 180ms var(--ease-ui);
 }
 
@@ -420,7 +472,7 @@
 
 @media (max-width: 1100px) {
   .room-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-columns: calc((100% - var(--space-6)) / 2);
   }
 }
 
@@ -466,18 +518,8 @@
   }
 
   .room-grid {
-    display: flex;
-    flex-wrap: nowrap;
     gap: var(--space-4);
-    padding: var(--space-2) var(--space-1) var(--space-3);
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: var(--space-1);
-  }
-
-  .room-card {
-    flex: 0 0 82%;
-    scroll-snap-align: start;
+    grid-auto-columns: 82%;
   }
 }
 

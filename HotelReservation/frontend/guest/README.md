@@ -60,7 +60,7 @@ Các đường dẫn API dưới đây được nối vào base URL đã gồm `
 | Chi tiết booking | `pages/booking-detail.html` | `GET /bookings/{id}` |
 | Hóa đơn/bảng kê | `pages/invoice.html` | `GET /invoices?search=...`, `GET /invoices/{id}`, `GET /bookings/{id}/invoice/preview` |
 | Dịch vụ/giỏ hàng | `pages/services.html`, `pages/food-menu.html`, `pages/food-cart.html` | `GET /services`, `POST /service-orders` |
-| Dịch vụ ghi vào phòng | `pages/service-history.html` | `GET /bookings/{id}/invoice/preview` |
+| Lịch sử dịch vụ | `pages/service-history.html` | `GET /bookings/{id}/service-orders` |
 | Hồ sơ | `pages/profile.html` | `GET /auth/me`; chưa có API cập nhật |
 | Đánh giá | `pages/review.html` | Chưa có API lưu đánh giá |
 | Đăng nhập/đăng ký | `auth/login.html`, `auth/register.html` | `POST /auth/login`, `POST /auth/register` |
@@ -87,7 +87,7 @@ Giá trước khi đặt chỉ tạm tính theo giá cơ bản, chưa gồm ph�
 - Hướng dẫn nộp cọc chỉ hiện cho booking pending/confirmed còn thiếu cọc, không yêu cầu nộp thêm cho booking đã hủy. Thông tin chuyển khoản chỉ phục vụ demo, không chuyển tiền thật.
 - Ảnh được quản lý theo hạng phòng tại Dashboard Staff; các phòng cùng hạng dùng chung bộ ảnh. Seed chưa tạo sẵn bộ ảnh hạng.
 - Danh mục chọn món chỉ gồm dịch vụ đang cung cấp. Request đặt dịch vụ chứa `booking_id`, phòng (`room_id`/`booking_room_id`) và `items` gồm `service_id`, `quantity`; server chốt giá, không lấy giá do client tự gửi.
-- `GET /service-orders` dành cho Staff. Trang lịch sử Guest lấy `unpaid_service_orders` từ bảng kê: không phải lịch sử đầy đủ các đơn đã hủy hoặc đã thanh toán riêng.
+- `GET /service-orders` vẫn dành cho Staff. Guest dùng `GET /bookings/{id}/service-orders`, được kiểm tra quyền sở hữu, để xem cả đơn đã thanh toán, trả riêng và đã hủy. Lịch sử vẫn xem được sau checkout; gọi thêm món vẫn chỉ khi đang lưu trú. Lịch sử không phụ thuộc danh sách chưa thanh toán của bảng kê và không làm thay đổi hóa đơn.
 - Chi tiết tiền phòng/dịch vụ đọc từ `items` hoặc `invoice_items`, nhóm theo `booking_room_id`/`room_id`; không dựng lại lịch sử bằng giá phòng hiện tại. Khi một hóa đơn tải lỗi, không trình bày tổng thiếu như đã tải đủ.
 - Hóa đơn phân biệt tổng trước cọc, cọc khấu trừ, phải trả sau cọc, đã trả phần sau cọc, còn phải thu và tổng thu gồm cọc. Lịch sử payment hóa đơn chỉ là phần sau cọc, không phải khoản thu cọc mới.
 
