@@ -1,4 +1,4 @@
-﻿# Hotel Reservation & Guest Service Management Platform
+# Hotel Reservation & Guest Service Management Platform
 
 Đồ án nhóm môn **Công nghệ phần mềm — Đại học Tôn Đức Thắng (TDTU)**, đề tài 14, lĩnh vực khách sạn.
 
@@ -70,12 +70,13 @@ Copy-Paste/                         # Thư mục gốc repository (tên có th�
 │   └── README.md
 ├── API.md                          # Endpoint, quyền, quy tắc và checklist
 ├── PROJECT_CONTEXT.md              # Kiến trúc và nhật ký dự án
-├── hotel_database_sqlserver.sql    # Thiết kế SQL Server tham khảo
-├── erd_done.drawio.png              # Sơ đồ dữ liệu tham khảo
+├── hotel_database_sqlserver.sql    # Schema SQL Server (SSMS) đồng bộ với migrations
+├── erd_done.drawio                 # Nguồn sơ đồ ERD (draw.io) đồng bộ với migrations
+├── erd_done.drawio.png             # Ảnh sơ đồ ERD đồng bộ với migrations
 └── README.md
 ```
 
-Cây trên liệt kê các phần chính, không bao gồm toàn bộ file. `vendor/`, `node_modules/`, `.env`, database local và ảnh upload là dữ liệu/dependency tại máy, không phải mã cần đưa lên Git. Migrations Laravel là nguồn schema chính thức; file SQL Server không dùng thay migrations để khởi chạy local.
+Cây trên liệt kê các phần chính, không bao gồm toàn bộ file. `vendor/`, `node_modules/`, `.env`, database local và ảnh upload là dữ liệu/dependency tại máy, không phải mã cần đưa lên Git. Migrations Laravel là nguồn schema thực thi chính thức; `hotel_database_sqlserver.sql` và `erd_done.drawio` đã được đồng bộ theo migrations để phục vụ tài liệu và tham khảo trên SQL Server.
 
 ## Chạy dự án đã cài đặt
 
@@ -173,7 +174,7 @@ Sau khi chạy `DatabaseSeeder`, các tài khoản sau dùng mật khẩu **`Pas
 
 Có thêm `admin@hotel.com` với mật khẩu `password`. Tên hiển thị “Admin/Manager” của Admin không có nghĩa là hai vai trò: tài khoản mẫu đó có role `admin`; seeder hiện không tạo Manager riêng.
 
-Seed khai báo 10 phòng `101, 102, 103, 201, 202, 203, 301, 302, 401, 402`, 5 hạng phòng và dữ liệu nghiệp vụ mẫu. Database đang dùng có thể khác seed. Ảnh hạng phòng chưa có sẵn: Admin upload tại Dashboard; bộ ảnh dùng chung cho các phòng cùng hạng.
+Seed khai báo 10 phòng `101, 102, 103, 201, 202, 203, 301, 302, 401, 402`, 5 hạng phòng, bộ 21 ảnh mẫu cho 5 hạng (nạp tự động từ `database/seeders/assets/room-types/` khi hạng chưa có ảnh) và dữ liệu nghiệp vụ mẫu. Database đang dùng có thể khác seed; Admin vẫn có thể thêm/đổi/xóa ảnh tại Dashboard, bộ ảnh dùng chung cho các phòng cùng hạng.
 
 ## Các chức năng hiện có
 
@@ -242,12 +243,12 @@ Chuẩn bị Composer dependencies và `.env`/APP_KEY trước; không dùng con
 ## Trạng thái và giới hạn
 
 - Người dùng đã báo đạt 5 luồng cốt lõi và các mục kiểm thử bổ sung. Quản lý phòng mới chỉ có xác nhận bước 1–4; các bước lịch sử/giá và chức năng mới khác cần nghiệm thu theo kết quả thực tế, không suy từ test tự động.
-- Kết quả gần nhất được worker báo cáo: backend **185 test / 2.290 assertions**; frontend **57/57**; Chromium auth riêng **2/2**. Đây là kết quả lịch sử, không phải lần chạy mới khi sửa README. Chi tiết mốc kiểm chứng xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
-- CI hiện cần điều chỉnh thứ tự cài npm/Chromium và biến thư mục tạm trước browser tests; chưa xác nhận CI xanh trên GitHub.
+- Kết quả tự động local gần nhất được ghi nhận trước lần push ngày 01/12: backend **188 tests / 2.336 assertions**; frontend Guest+Staff **66/66** (một số browser test dùng API mock). Đây là kết quả lịch sử, không phải lần chạy mới khi sửa README. Chi tiết mốc kiểm chứng xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+- Workflow CI đã đồng bộ bước cài dependency, Chromium và biến `TEMP` trước frontend tests; commit mới cần kết quả chạy CI riêng trên GitHub.
 - Chưa có cổng thanh toán/webhook: hướng dẫn chuyển khoản là demo, cọc do Staff xác nhận. Không chuyển tiền thật theo thông tin demo.
 - Khôi phục mật khẩu đã loại khỏi phạm vi vì chưa có API. Sửa hồ sơ và đánh giá chưa có backend hoàn chỉnh; Guest liên hệ lễ tân để hủy booking.
 - Chưa kiểm chứng E2E tự động đầy đủ, tranh chấp nhiều kết nối MySQL/SQL Server hoặc cài mới trên máy sạch. SQLite test không thay thế kiểm chứng concurrency trên DB mục tiêu.
-- Các việc giao diện Guest còn để sau: bố cục thẻ phòng, cắt ảnh desktop, xem ảnh phóng lớn và rà tràn/che nội dung mobile.
+- Các cải thiện giao diện Guest (bố cục thẻ phòng, ảnh đại diện/gallery, hộp thoại phóng lớn ảnh và responsive mobile) đã được triển khai và đang chờ nghiệm thu lại cùng các đợt 2–8; xem chi tiết tại [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
 ## Tài liệu thiết kế và demo
 

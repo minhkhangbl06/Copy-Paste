@@ -4,7 +4,7 @@ Tài liệu endpoint và quy tắc đối chiếu mã trong workspace ngày 01/1
 
 Backend dùng **PHP 8.2+**, **Laravel 12**, **Laravel Sanctum** và cơ sở dữ liệu qua Laravel Migrations (mặc định SQLite cho phát triển/kiểm thử; có thể cấu hình MySQL/SQL Server qua `.env`).
 
-> **Lưu ý về file SQL ở thư mục gốc:** `hotel_database_sqlserver.sql` và `erd_done.drawio.png` là bản thiết kế tham khảo cũ, còn khác schema hiện tại; lần sửa hai tài liệu này đã được hoàn tác, không dùng chúng để suy ra tên cột/quyền/ràng buộc runtime; schema chạy thực tế của ứng dụng được quản lý qua `HotelReservation/backend/database/migrations/`.
+> **Lưu ý về file SQL và ERD ở thư mục gốc:** `hotel_database_sqlserver.sql`, `erd_done.drawio` và `erd_done.drawio.png` đã được cập nhật đồng bộ với các bảng nghiệp vụ/xác thực hiện có của Laravel migrations; nguồn schema thực thi trực tiếp của ứng dụng vẫn được quản lý qua `HotelReservation/backend/database/migrations/`.
 
 ## Cài đặt & Khởi chạy
 
@@ -27,7 +27,7 @@ Tất cả tài khoản mẫu dùng mật khẩu `Password@123` (trừ `admin@ho
 | `admin@hotel.example.test` | `admin` |
 | `admin@hotel.com` | `admin` (mật khẩu `password`) |
 
-DatabaseSeeder hiện khai báo 10 phòng `101/102/103/201/202/203/301/302/401/402`, 5 hạng, không seed ảnh. RoleAndUserSeeder riêng chỉ khai báo sáu tài khoản role cơ bản (không guest2/admin root); hai seeder không có tài khoản role `manager` riêng. Đây là cấu hình mẫu trong source, DB runtime có thể khác; không chạy seed để thống kê hoặc khôi phục tài khoản đang dùng.
+DatabaseSeeder hiện khai báo 10 phòng `101/102/103/201/202/203/301/302/401/402`, 5 hạng và tự nạp 21 ảnh mẫu cho 5 hạng từ `database/seeders/assets/room-types/` (nếu hạng chưa có ảnh). RoleAndUserSeeder riêng chỉ khai báo sáu tài khoản role cơ bản (không guest2/admin root); hai seeder không có tài khoản role `manager` riêng. Đây là cấu hình mẫu trong source, DB runtime có thể khác; không chạy seed để thống kê hoặc khôi phục tài khoản đang dùng.
 
 ## Định dạng phản hồi chuẩn
 
