@@ -111,6 +111,7 @@ Kết quả tự động dưới đây gồm lịch sử theo từng bản sửa
 
 | Phạm vi | Kết quả đã ghi nhận | Giới hạn |
 | --- | --- | --- |
+| CI trên `main` commit `92eb8d1` (Run `#46866606315`) | Backend 188 tests / 2.336 assertions (độ phủ dòng **89,7%**); Guest 38/38; Staff 28/28; Playwright API E2E 2/2 → **256/256 PASS** | Browser tests Guest/Staff dùng API mock; Playwright API chạy trên SQLite cô lập. |
 | Local trước push ngày 01/12 | Backend 188 tests / 2.336 assertions và frontend Guest+Staff 66/66 đạt | Chạy trước khi merge tài liệu/CI từ remote; merge không đổi mã ứng dụng/test. Browser test dùng API mock, không thay nghiệm thu demo. |
 | Worker trước các thay đổi local gần đây | Backend 185 tests / 2.290 assertions; frontend 57/57 | Kết quả bàn giao cũ, không dùng làm số test hiện tại. |
 | CI của PR #44, run `46541573808` | Backend 185 / 2.290, coverage 89,7%; Guest 30, Staff 27; API Playwright 2 đạt | Bản integration đã push có sửa workflow; không gồm toàn bộ thay đổi local sau đó. Không phải lần kiểm tra lại CI trong task docs này. |
@@ -135,5 +136,6 @@ Phân công gốc: Khanh — database/migration/auth/quyền; Muội — reserva
 - **27–29/11 — thay đổi được phản ánh trong source:** đối soát cọc/mã giao dịch, snapshot cọc thực nhận và quoted checkout, site settings/ảnh hạng, guests/sức chứa. Không suy việc migration tồn tại thành clean install/deploy đã đạt.
 - **30/11 — báo cáo triển khai/review:** sửa dialog hủy Staff, tạo SO nhiều món, Reports tiền thu đã xác minh, trình bày hóa đơn/KPI và UI thu gọn; người dùng sau đó xác nhận 5 luồng cùng kiểm thử bổ sung theo báo cáo. Quản trị phòng rồi Xóa/lý do được triển khai/review; chỉ bốn nhóm thao tác phòng nêu trên có xác nhận nghiệm thu.
 - **01/12 — báo cáo triển khai/review:** catalog theo phương án không migration, lý do khóa tại dòng/form và gỡ recovery chưa hoạt động; các kết quả test có phạm vi/thời điểm riêng như bảng README, các chức năng mới còn chờ người dùng nghiệm thu.
+- **02–03/12 — đồng bộ hồ sơ nộp cuối kỳ trên `main`:** hợp nhất PR #46 (`92eb8d1`, CI Run `#46866606315` xanh `256/256 PASS`, độ phủ dòng `89,7%`), thay thế bản báo cáo cũ trong `docs/` bằng đủ 5 tệp hồ sơ cuối kỳ (`52400078_52400263_52400275_52400277_52400286_52400290.pdf`, `SRS_NhomCopyPaste.pdf`, `SDDD_NhomCopyPaste.pdf`, `PCL_NhomCopyPaste.pdf`, `PCL_NhomCopyPaste.xlsx`), cập nhật `README.md`, `docs/DEMO_SCRIPT.md` và `docs/openapi-spec.yaml` cùng link Video Demo YouTube (<https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz>).
 
-**ĐANG NGHIỆM THU LẠI:** Đợt 1 đạt theo xác nhận người dùng; chờ các đợt 2–8 và kiểm thử tự động trên bản cuối. Checklist tự kiểm tra công khai nằm trong [API.md](API.md#tu-kiem-tra-quan-tri).
+**Trạng thái bàn giao:** Hồ sơ tài liệu cuối kỳ và mã nguồn trên nhánh `main` đã được đồng bộ, sẵn sàng kiểm tra CI và tạo Release cuối cùng. Checklist tự kiểm tra công khai nằm trong [API.md](API.md#tu-kiem-tra-quan-tri).

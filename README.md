@@ -1,8 +1,34 @@
 # Hotel Reservation & Guest Service Management Platform
 
-Đồ án nhóm môn **Công nghệ phần mềm — Đại học Tôn Đức Thắng (TDTU)**, đề tài 14, lĩnh vực khách sạn.
+Đồ án nhóm môn **Công nghệ Phần mềm** — Khoa Công nghệ Thông tin, **Trường Đại học Tôn Đức Thắng (TDTU)**.
 
-Hệ thống gồm Laravel REST API và hai giao diện Guest/Staff viết bằng HTML, CSS, JavaScript thuần. Guest tìm phòng, đặt nhiều phòng/nhiều đêm và gọi dịch vụ; Staff xử lý đặt phòng, cọc, nhận/trả phòng, dịch vụ, hóa đơn và buồng phòng.
+- **Giảng viên hướng dẫn:** ThS. NCS. Võ Thị Kim Anh
+- **Nhóm thực hiện:** Nhóm **Copy-Paste**
+- **Video Demo hệ thống (YouTube):** <https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz>
+
+Hệ thống gồm **Laravel 12 REST API** (61 tuyến API) và hai giao diện **Guest Portal / Staff Portal** viết bằng HTML, CSS, JavaScript thuần. Guest tìm phòng trống, đặt nhiều phòng/nhiều đêm và gọi dịch vụ theo phòng đang lưu trú; Staff xử lý đặt phòng, xác nhận cọc, check-in/check-out, dịch vụ, hóa đơn hợp nhất (VAT 8%), buồng phòng và báo cáo doanh thu.
+
+## Thành viên nhóm Copy-Paste
+
+| STT | Họ và tên | MSSV | Phụ trách chính |
+| --- | --- | --- | --- |
+| 1 | Tống Phước Kiêng | `52400078` | Guest Portal Frontend & Tài liệu hướng dẫn Guest |
+| 2 | Phạm Quang Duy | `52400263` | Staff Portal Frontend & Nghiệp vụ quầy/vận hành |
+| 3 | Phùng Sơn Minh Khang | `52400275` | Backend Dịch vụ, Hóa đơn, Thanh toán & Báo cáo |
+| 4 | Lâm Kim Khanh | `52400277` | Cơ sở dữ liệu, Migrations, Xác thực & Phân quyền RBAC |
+| 5 | Nguyễn Trọng Lễ | `52400286` | Kiểm thử tự động (PHPUnit / JS / Playwright) & GitHub Actions CI/CD |
+| 6 | Trịnh Thị Tiểu Muội | `52400290` | Phân tích yêu cầu & Backend Đặt phòng (Reservation) |
+
+## Hồ sơ nộp bài cuối kỳ (`docs/`)
+
+| Tài liệu | Tệp trong repository | Nội dung chính |
+| --- | --- | --- |
+| **Báo cáo cuối kỳ đầy đủ** | [52400078_52400263_52400275_52400277_52400286_52400290.pdf](docs/52400078_52400263_52400275_52400277_52400286_52400290.pdf) | Báo cáo đồ án hoàn chỉnh (7 chương, 115 trang) |
+| **Tài liệu SRS** | [SRS_NhomCopyPaste.pdf](docs/SRS_NhomCopyPaste.pdf) | Đặc tả yêu cầu phần mềm (FR-01→FR-09, BR-01→BR-06, 9 đặc tả Use Case) |
+| **Tài liệu SDDD** | [SDDD_NhomCopyPaste.pdf](docs/SDDD_NhomCopyPaste.pdf) | Thiết kế 3 tầng GUI/BUS/DAL/DTO, ánh xạ 1:1 Sequence ↔ Class Diagram, SQL tham số hóa & Transaction |
+| **Bảng PCL (PDF)** | [PCL_NhomCopyPaste.pdf](docs/PCL_NhomCopyPaste.pdf) | Danh sách kiểm thử đơn vị & tính năng (188 PHPUnit tests phân loại 100% N/B/A + minh chứng CI xanh) |
+| **Bảng PCL (Excel)** | [PCL_NhomCopyPaste.xlsx](docs/PCL_NhomCopyPaste.xlsx) | Bảng tính tổng hợp PCL kèm công thức đếm tự động và ảnh minh chứng GitHub Actions |
+| **Video Demo chức năng** | [YouTube Demo (< 5 phút)](https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz) | Trình diễn luồng đặt phòng, xác nhận cọc, check-in, dịch vụ, checkout và buồng phòng |
 
 ## Công nghệ và yêu cầu
 
@@ -17,7 +43,16 @@ Guest/Staff không cần chạy `npm run dev` hoặc build Vite để sử dụn
 
 ```text
 Copy-Paste/                         # Thư mục gốc repository (tên có thể khác khi clone)
-├── .github/workflows/              # GitHub Actions
+├── .github/workflows/              # GitHub Actions CI/CD (8 giai đoạn)
+├── docs/                           # Hồ sơ nộp bài, OpenAPI, kịch bản demo & sơ đồ UML
+│   ├── 52400078_52400263_52400275_52400277_52400286_52400290.pdf
+│   ├── SRS_NhomCopyPaste.pdf
+│   ├── SDDD_NhomCopyPaste.pdf
+│   ├── PCL_NhomCopyPaste.pdf
+│   ├── PCL_NhomCopyPaste.xlsx
+│   ├── openapi-spec.yaml           # Đặc tả OpenAPI 3.1
+│   ├── DEMO_SCRIPT.md              # Kịch bản trình diễn 10 bước
+│   └── FRONTEND_GUIDE.md           # Hướng dẫn kỹ thuật Guest Portal
 ├── HotelReservation/
 │   ├── backend/                    # Laravel API
 │   │   ├── app/
@@ -240,29 +275,25 @@ npm --prefix tests/Api test
 
 Chuẩn bị Composer dependencies và `.env`/APP_KEY trước; không dùng config cache trỏ DB khác. Đóng terminal test sau khi xong để không giữ biến DB cho lần thao tác tiếp theo. Không chạy migration/seed của test trên DB demo.
 
-## Trạng thái và giới hạn
+## Trạng thái kiểm thử và giới hạn
 
-- Người dùng đã báo đạt 5 luồng cốt lõi và các mục kiểm thử bổ sung. Quản lý phòng mới chỉ có xác nhận bước 1–4; các bước lịch sử/giá và chức năng mới khác cần nghiệm thu theo kết quả thực tế, không suy từ test tự động.
-- Kết quả tự động local gần nhất được ghi nhận trước lần push ngày 01/12: backend **188 tests / 2.336 assertions**; frontend Guest+Staff **66/66** (một số browser test dùng API mock). Đây là kết quả lịch sử, không phải lần chạy mới khi sửa README. Chi tiết mốc kiểm chứng xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
-- Workflow CI đã đồng bộ bước cài dependency, Chromium và biến `TEMP` trước frontend tests; commit mới cần kết quả chạy CI riêng trên GitHub.
-- Chưa có cổng thanh toán/webhook: hướng dẫn chuyển khoản là demo, cọc do Staff xác nhận. Không chuyển tiền thật theo thông tin demo.
-- Khôi phục mật khẩu đã loại khỏi phạm vi vì chưa có API. Sửa hồ sơ và đánh giá chưa có backend hoàn chỉnh; Guest liên hệ lễ tân để hủy booking.
-- Chưa kiểm chứng E2E tự động đầy đủ, tranh chấp nhiều kết nối MySQL/SQL Server hoặc cài mới trên máy sạch. SQLite test không thay thế kiểm chứng concurrency trên DB mục tiêu.
-- Các cải thiện giao diện Guest (bố cục thẻ phòng, ảnh đại diện/gallery, hộp thoại phóng lớn ảnh và responsive mobile) đã được triển khai và đang chờ nghiệm thu lại cùng các đợt 2–8; xem chi tiết tại [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+- **Kết quả GitHub Actions CI gần nhất trên nhánh `main` (commit `92eb8d1`, Run `#46866606315`):** **256/256 ca kiểm thử PASS** gồm:
+  - Backend PHPUnit: **188 tests / 2.336 assertions** (độ phủ dòng **89,7%**, vượt ngưỡng bắt buộc 60% trên CI).
+  - Frontend Guest JS/Playwright: **38/38 PASS** (`8` tệp `*.test.cjs`, dùng API mock cho kiểm thử DOM/luồng giao diện).
+  - Frontend Staff JS/Playwright: **28/28 PASS** (`8` tệp `*.test.cjs`, dùng API mock cho kiểm thử giao diện quản trị).
+  - Playwright API E2E với Laravel thật (SQLite cô lập): **2/2 PASS**.
+- Chi tiết lịch sử các mốc kiểm chứng và nghiệm thu xem tại [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+- **Chưa có cổng thanh toán/webhook trực tuyến:** hướng dẫn chuyển khoản là demo, khoản cọc do Staff xác nhận thủ công (`deposit_received_at`). Không chuyển tiền thật theo thông tin demo.
+- **Phạm vi ngoài luồng hiện tại:** khôi phục mật khẩu đã loại khỏi phạm vi vì chưa có API; cập nhật hồ sơ và đánh giá lưu trú chưa có API backend hoàn chỉnh; Guest liên hệ lễ tân để hủy booking (backend có policy cho `POST /api/bookings/{id}/cancel`).
+- **Môi trường vận hành chính:** ứng dụng chạy local qua Laravel (`php artisan serve`) + HTTP Server/Live Server hoặc Docker Compose.
 
 ## Tài liệu thiết kế và demo
 
-Các tài liệu được nhóm bổ sung trên `main` được giữ trong lần tích hợp này:
-
-- [Hướng dẫn kỹ thuật Guest](docs/FRONTEND_GUIDE.md).
-- [Hướng dẫn Staff](HotelReservation/frontend/staff/README.md).
-- [Kịch bản demo](docs/DEMO_SCRIPT.md) và [báo cáo đồ án](docs/Final_Report_Topic14.pdf).
-- [OpenAPI](docs/openapi-spec.yaml).
-- [Use case](docs/uml-usecase-diagram.pdf), [Activity — đặt phòng](docs/uml-activity-booking.pdf), [Sequence — đặt phòng](docs/uml-sequence-booking.pdf).
-- [Class — Service/Billing](docs/uml-class-diagram.pdf) và [Sequence — checkout](docs/uml-sequence-checkout.pdf).
-- [Demo Guest trên Vercel](https://copy-paste-hotel-guest.vercel.app): frontend do nhóm công bố; chức năng cần API phụ thuộc backend đang chạy và cấu hình kết nối. Chưa xác minh bản deploy đồng bộ với HotelUpdate.
-
-Tài liệu/sơ đồ mô tả các mốc phát triển khác nhau, chưa được cập nhật toàn bộ theo HotelUpdate. Dùng hướng dẫn chạy trong README này và contract trong [API.md](API.md) cho bản hiện tại; đối chiếu mã khi tài liệu thiết kế cũ khác hành vi thực tế. Không suy chức năng đã có backend chỉ từ màn hình hoặc sơ đồ.
+- **Video Demo (YouTube):** <https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz>.
+- **Hồ sơ nộp bài cuối kỳ:** [Báo cáo cuối kỳ (PDF)](docs/52400078_52400263_52400275_52400277_52400286_52400290.pdf), [SRS (PDF)](docs/SRS_NhomCopyPaste.pdf), [SDDD (PDF)](docs/SDDD_NhomCopyPaste.pdf), [PCL (PDF)](docs/PCL_NhomCopyPaste.pdf), [PCL (Excel)](docs/PCL_NhomCopyPaste.xlsx).
+- **Hướng dẫn kỹ thuật & kịch bản:** [Hướng dẫn Guest Portal](docs/FRONTEND_GUIDE.md), [Hướng dẫn Staff Portal](HotelReservation/frontend/staff/README.md), [Kịch bản demo 10 bước](docs/DEMO_SCRIPT.md).
+- **Đặc tả API & sơ đồ gốc:** [API Reference](API.md), [OpenAPI 3.1](docs/openapi-spec.yaml), [ERD nguồn (draw.io)](erd_done.drawio) / [ERD (PNG)](erd_done.drawio.png), [Schema SQL Server](hotel_database_sqlserver.sql).
+- **Sơ đồ UML rời (lưu trữ tham khảo):** [Use case](docs/uml-usecase-diagram.pdf), [Activity — đặt phòng](docs/uml-activity-booking.pdf), [Sequence — đặt phòng](docs/uml-sequence-booking.pdf), [Class — Service/Billing](docs/uml-class-diagram.pdf), [Sequence — checkout](docs/uml-sequence-checkout.pdf). *(Bộ sơ đồ UML 2.5 mới nhất đã đồng bộ đầy đủ trong Báo cáo cuối kỳ và tài liệu SDDD.)*
 
 ## Docker Compose — tùy chọn từ main
 

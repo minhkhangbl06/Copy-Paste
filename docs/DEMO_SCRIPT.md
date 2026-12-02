@@ -1,4 +1,6 @@
-# Kịch bản demo đề tài 14
+# Kịch bản demo hệ thống Hotel Reservation — Nhóm Copy-Paste
+
+- **Video Demo (YouTube):** <https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz>
 
 Chạy toàn bộ luồng nghiệp vụ trên laptop thuyết trình theo [hướng dẫn Staff Portal](../HotelReservation/frontend/staff/README.md). Mở [Guest](http://127.0.0.1:5500/guest/) và [Staff](http://127.0.0.1:5500/staff/login.html) trong hai cửa sổ trình duyệt. API chạy tại `http://127.0.0.1:8000`. Dùng tab **Network → Fetch/XHR** khi cần đối chiếu HTTP status và dữ liệu trả về.
 
@@ -28,4 +30,4 @@ Các endpoint bên dưới có cùng địa chỉ gốc `http://127.0.0.1:8000`.
 
 Ở bước 10, có thể gọi bằng công cụ thử API với token Guest đã nhận từ lần đăng nhập demo. Giữ token trong phiên thử, tránh chiếu nó trên màn hình.
 
-Chương 12 của báo cáo mô tả bước lễ tân xác nhận lại sau khi dọn phòng. Trong bản đang demo, thao tác **Hoàn tất** của buồng phòng chuyển phòng sang `available` ngay.
+Trong phiên bản hiện hành, thao tác **Hoàn tất** (`done`) của buồng phòng cập nhật trực tiếp trạng thái phòng sang `available` và ghi nhận sự kiện trong bảng `housekeeping_events`.

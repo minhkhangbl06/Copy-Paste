@@ -3,8 +3,9 @@ info:
   title: Hotel Reservation & Guest Service Management Platform API
   version: 1.0.0
   description: >
-    OpenAPI 3.1 contract for Course ID 502045 (Software Engineering - Topic 14:
-    Hotel Reservation & Guest Service Management Platform) built with PHP 8.2+ and Laravel 12.
+    OpenAPI 3.1 contract for the Software Engineering Final Project
+    (Ton Duc Thang University - Group Copy-Paste: Hotel Reservation & Guest Service Management Platform)
+    built with PHP 8.2+ and Laravel 12.
     All endpoints follow the unified JSON envelope `{ status, message, data }`.
 servers:
   - url: http://127.0.0.1:8000
