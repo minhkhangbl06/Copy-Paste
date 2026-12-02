@@ -72,7 +72,7 @@ test('Room gallery preserves image proportions, opens a full-screen accessible v
     await page.getByRole('button', { name: 'Ảnh trước', exact: true }).click(); await expect(viewer.locator('[role=status]')).toHaveText('Ảnh 3 / 3');
     for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); assert.ok(await viewer.evaluate(dialog => dialog.contains(document.activeElement))); }
     await page.keyboard.press('Escape'); await expect(viewer).not.toBeVisible(); await expect(open).toBeFocused();
-    assert.equal(await page.evaluate(() => document.body.style.overflow), '');
+    await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       const gallery = await page.locator('.guest-room-detail-layout > .guest-card').boundingBox(), info = await page.locator('.guest-room-detail-info').boundingBox();
