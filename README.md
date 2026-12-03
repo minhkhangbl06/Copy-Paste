@@ -24,7 +24,7 @@ Hệ thống gồm **Laravel 12 REST API** (61 tuyến API) và hai giao diện 
 | Tài liệu | Tệp trong repository | Nội dung chính |
 | --- | --- | --- |
 | **Báo cáo cuối kỳ đầy đủ** | [52400078_52400263_52400275_52400277_52400286_52400290.pdf](docs/52400078_52400263_52400275_52400277_52400286_52400290.pdf) | Báo cáo đồ án hoàn chỉnh (7 chương, 115 trang) |
-| **Tài liệu SRS** | [SRS_NhomCopyPaste.pdf](docs/SRS_NhomCopyPaste.pdf) | Đặc tả yêu cầu phần mềm (FR-01→FR-09, BR-01→BR-06, 9 đặc tả Use Case) |
+| **Tài liệu SRS** | [SRS_NhomCopyPaste.pdf](docs/SRS_NhomCopyPaste.pdf) | Đặc tả yêu cầu phần mềm đầy đủ (4 chương, 59 trang: FR-01→FR-09, BR-01→BR-06, NFR ISO/IEC 25010, 9 đặc tả Use Case, mô hình hóa UML 2.5 & so sánh nền tảng thiết kế) |
 | **Tài liệu SDDD** | [SDDD_NhomCopyPaste.pdf](docs/SDDD_NhomCopyPaste.pdf) | Thiết kế 3 tầng GUI/BUS/DAL/DTO, ánh xạ 1:1 Sequence ↔ Class Diagram, SQL tham số hóa & Transaction |
 | **Bảng PCL (PDF)** | [PCL_NhomCopyPaste.pdf](docs/PCL_NhomCopyPaste.pdf) | Danh sách kiểm thử đơn vị & tính năng (188 PHPUnit tests phân loại 100% N/B/A + minh chứng CI xanh) |
 | **Bảng PCL (Excel)** | [PCL_NhomCopyPaste.xlsx](docs/PCL_NhomCopyPaste.xlsx) | Bảng tính tổng hợp PCL kèm công thức đếm tự động và ảnh minh chứng GitHub Actions |
