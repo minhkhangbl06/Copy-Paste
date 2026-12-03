@@ -4,7 +4,7 @@
 
 - **Giảng viên hướng dẫn:** ThS. NCS. Võ Thị Kim Anh
 - **Nhóm thực hiện:** Nhóm **Copy-Paste**
-- **Video Demo hệ thống (YouTube):** <https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz>
+- **Video Demo hệ thống (YouTube):** <https://youtu.be/AAl8QxCA4rU?si=tt0ZZgy8AMF5_PSn>
 
 Hệ thống gồm **Laravel 12 REST API** (61 tuyến API) và hai giao diện **Guest Portal / Staff Portal** viết bằng HTML, CSS, JavaScript thuần. Guest tìm phòng trống, đặt nhiều phòng/nhiều đêm và gọi dịch vụ theo phòng đang lưu trú; Staff xử lý đặt phòng, xác nhận cọc, check-in/check-out, dịch vụ, hóa đơn hợp nhất (VAT 8%), buồng phòng và báo cáo doanh thu.
 
@@ -28,7 +28,7 @@ Hệ thống gồm **Laravel 12 REST API** (61 tuyến API) và hai giao diện 
 | **Tài liệu SDDD** | [SDDD_NhomCopyPaste.pdf](docs/SDDD_NhomCopyPaste.pdf) | Thiết kế 3 tầng GUI/BUS/DAL/DTO, ánh xạ 1:1 Sequence ↔ Class Diagram, SQL tham số hóa & Transaction |
 | **Bảng PCL (PDF)** | [PCL_NhomCopyPaste.pdf](docs/PCL_NhomCopyPaste.pdf) | Danh sách kiểm thử đơn vị & tính năng (188 PHPUnit tests phân loại 100% N/B/A + minh chứng CI xanh) |
 | **Bảng PCL (Excel)** | [PCL_NhomCopyPaste.xlsx](docs/PCL_NhomCopyPaste.xlsx) | Bảng tính tổng hợp PCL kèm công thức đếm tự động và ảnh minh chứng GitHub Actions |
-| **Video Demo chức năng** | [YouTube Demo (< 5 phút)](https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz) | Trình diễn luồng đặt phòng, xác nhận cọc, check-in, dịch vụ, checkout và buồng phòng |
+| **Video Demo chức năng** | [YouTube Demo (< 5 phút)](https://youtu.be/AAl8QxCA4rU?si=tt0ZZgy8AMF5_PSn) | Trình diễn luồng đặt phòng, xác nhận cọc, check-in, dịch vụ, checkout và buồng phòng |
 
 ## Công nghệ và yêu cầu
 
@@ -277,7 +277,7 @@ Chuẩn bị Composer dependencies và `.env`/APP_KEY trước; không dùng con
 
 ## Trạng thái kiểm thử và giới hạn
 
-- **Kết quả GitHub Actions CI gần nhất trên nhánh `main` (commit `92eb8d1`, Run `#46866606315`):** **256/256 ca kiểm thử PASS** gồm:
+- **Kết quả GitHub Actions CI trên nhánh `main` (workflow [laravel-tests.yml](.github/workflows/laravel-tests.yml)):** **256/256 ca kiểm thử PASS** gồm:
   - Backend PHPUnit: **188 tests / 2.336 assertions** (độ phủ dòng **89,7%**, vượt ngưỡng bắt buộc 60% trên CI).
   - Frontend Guest JS/Playwright: **38/38 PASS** (`8` tệp `*.test.cjs`, dùng API mock cho kiểm thử DOM/luồng giao diện).
   - Frontend Staff JS/Playwright: **28/28 PASS** (`8` tệp `*.test.cjs`, dùng API mock cho kiểm thử giao diện quản trị).
@@ -289,11 +289,11 @@ Chuẩn bị Composer dependencies và `.env`/APP_KEY trước; không dùng con
 
 ## Tài liệu thiết kế và demo
 
-- **Video Demo (YouTube):** <https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz>.
+- **Video Demo (YouTube):** <https://youtu.be/AAl8QxCA4rU?si=tt0ZZgy8AMF5_PSn>.
 - **Hồ sơ nộp bài cuối kỳ:** [Báo cáo cuối kỳ (PDF)](docs/52400078_52400263_52400275_52400277_52400286_52400290.pdf), [SRS (PDF)](docs/SRS_NhomCopyPaste.pdf), [SDDD (PDF)](docs/SDDD_NhomCopyPaste.pdf), [PCL (PDF)](docs/PCL_NhomCopyPaste.pdf), [PCL (Excel)](docs/PCL_NhomCopyPaste.xlsx).
 - **Hướng dẫn kỹ thuật & kịch bản:** [Hướng dẫn Guest Portal](docs/FRONTEND_GUIDE.md), [Hướng dẫn Staff Portal](HotelReservation/frontend/staff/README.md), [Kịch bản demo 10 bước](docs/DEMO_SCRIPT.md).
 - **Đặc tả API & sơ đồ gốc:** [API Reference](API.md), [OpenAPI 3.1](docs/openapi-spec.yaml), [ERD nguồn (draw.io)](erd_done.drawio) / [ERD (PNG)](erd_done.drawio.png), [Schema SQL Server](hotel_database_sqlserver.sql).
-- **Sơ đồ UML rời (lưu trữ tham khảo):** [Use case](docs/uml-usecase-diagram.pdf), [Activity — đặt phòng](docs/uml-activity-booking.pdf), [Sequence — đặt phòng](docs/uml-sequence-booking.pdf), [Class — Service/Billing](docs/uml-class-diagram.pdf), [Sequence — checkout](docs/uml-sequence-checkout.pdf). *(Bộ sơ đồ UML 2.5 mới nhất đã đồng bộ đầy đủ trong Báo cáo cuối kỳ và tài liệu SDDD.)*
+- **Sơ đồ UML 2.5 đầy đủ (20 sơ đồ):** đã tích hợp đồng bộ trong [Báo cáo cuối kỳ (PDF)](docs/52400078_52400263_52400275_52400277_52400286_52400290.pdf), [SRS (PDF)](docs/SRS_NhomCopyPaste.pdf) và [SDDD (PDF)](docs/SDDD_NhomCopyPaste.pdf).
 
 ## Docker Compose — tùy chọn từ main
 

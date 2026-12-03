@@ -123,7 +123,7 @@ Các fixture/API mock kiểm tra giao diện và adapter, không chứng minh to
 Giữ các tài liệu đã có trên `main` để tra cứu thiết kế và trình diễn:
 
 - [Frontend Guide](../../../docs/FRONTEND_GUIDE.md).
-- [Activity Diagram — đặt phòng](../../../docs/uml-activity-booking.pdf).
+- [Đặc tả yêu cầu & Sơ đồ Activity đặt phòng (SRS)](../../../docs/SRS_NhomCopyPaste.pdf).
 - [Kịch bản demo](../../../docs/DEMO_SCRIPT.md).
 
 Một số mô tả trong các tài liệu này thuộc phiên bản cũ. Với HotelUpdate, lịch sử booking đã lấy từ API, tiêu chí tìm kiếm được giữ qua điều hướng, cọc đọc theo dữ liệu thực nhận và giao diện khôi phục mật khẩu đã được gỡ. README này và [API.md](../../../API.md) mô tả hành vi hiện tại; không dùng giới hạn cũ để thay thế mã đang chạy.

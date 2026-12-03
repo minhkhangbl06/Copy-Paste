@@ -1,6 +1,6 @@
 # Kịch bản demo hệ thống Hotel Reservation — Nhóm Copy-Paste
 
-- **Video Demo (YouTube):** <https://youtu.be/dCHreLVBamQ?si=kb2Yy2ca1xmZIJgz>
+- **Video Demo (YouTube):** <https://youtu.be/AAl8QxCA4rU?si=tt0ZZgy8AMF5_PSn>
 
 Chạy toàn bộ luồng nghiệp vụ trên laptop thuyết trình theo [hướng dẫn Staff Portal](../HotelReservation/frontend/staff/README.md). Mở [Guest](http://127.0.0.1:5500/guest/) và [Staff](http://127.0.0.1:5500/staff/login.html) trong hai cửa sổ trình duyệt. API chạy tại `http://127.0.0.1:8000`. Dùng tab **Network → Fetch/XHR** khi cần đối chiếu HTTP status và dữ liệu trả về.
 

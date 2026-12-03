@@ -263,7 +263,7 @@ POST /bookings → Server tạo Booking (status: confirmed) + BookingRooms + Roo
 
 Xác nhận cọc ghi nhận đã thu tiền, không chứng minh có xử lý thanh toán trực tuyến. Check-in còn yêu cầu trạng thái booking/phòng hợp lệ.
 
-Sơ đồ tương ứng: [Activity Diagram — Booking Flow (PDF, A3 dọc)](uml-activity-booking.pdf).
+Sơ đồ tương ứng: xem Activity Diagram — Booking Flow trong [SRS (PDF)](SRS_NhomCopyPaste.pdf) và [Báo cáo cuối kỳ (PDF)](52400078_52400263_52400275_52400277_52400286_52400290.pdf).
 
 ---
 
